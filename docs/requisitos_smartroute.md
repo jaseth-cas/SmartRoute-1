@@ -11,7 +11,7 @@
 
 **SmartRoute** es una solución tecnológica integral (SaaS y Marketplace) orientada a formalizar y optimizar el transporte escolar privado e independiente. 
 
-Resuelve la falta de visibilidad y desconfianza de los **padres de familia** respecto a la seguridad de sus hijos, a la vez que dota a los **dueños de flotas** y **conductores** de herramientas para gestionar cupos de asientos, cobro de mensualidades, optimización de trayectos y verificación biométrica de abordaje con Inteligencia Artificial.
+Resuelve la falta de visibilidad y desconfianza de los **padres de familia** respecto a la seguridad de sus hijos, a la vez que dota a los **dueños de flotas** y **conductores** de herramientas para gestionar cupos de asientos, optimización de trayectos y verificación biométrica de abordaje con Inteligencia Artificial.
 
 ---
 
@@ -19,9 +19,9 @@ Resuelve la falta de visibilidad y desconfianza de los **padres de familia** res
 
 | Código | Actor | Rol y Responsabilidad |
 | :--- | :--- | :--- |
-| **ACT-01** | **Padre / Tutor Legal** | Usuario final que contrata el servicio, registra al estudiante, monitorea el trayecto en vivo, reporta inasistencias y supervisa los cobros. |
+| **ACT-01** | **Padre / Tutor Legal** | Usuario final que contrata el servicio, registra al estudiante, monitorea el trayecto en vivo y reporta inasistencias. |
 | **ACT-02** | **Conductor Escolar** | Operador detrás del volante. Valida la subida/bajada de estudiantes mediante reconocimiento facial o manual, recibe alertas de ausencias y transmite telemetría GPS. |
-| **ACT-03** | **Transportista / Dueño de Flota** | Proveedor principal y cliente SaaS. Administra sus autobuses, cupos, cobra mensualidades, y **es el validador oficial del Sello de Confianza (Trust & Safety)** auditando la documentación legal, récord policivo y revisión técnica (RTM) de los choferes que contrata. |
+| **ACT-03** | **Transportista / Dueño de Flota** | Proveedor principal y cliente SaaS. Administra sus autobuses, cupos, y **es el validador oficial del Sello de Confianza (Trust & Safety)** auditando la documentación legal, récord policivo y revisión técnica (RTM) de los choferes que contrata. |
 
 ---
 
@@ -46,7 +46,7 @@ Resuelve la falta de visibilidad y desconfianza de los **padres de familia** res
 
 ---
 
-### 🚌 Módulo B: Gestión de Flota, Cupos y Finanzas (Dueño / SaaS)
+### 🚌 Módulo B: Gestión de Flota y Cupos (Dueño / SaaS)
 
 * #### **RF-04: Registro y Configuración de Unidades Escolares Multi-Colegio**
   * **Descripción:** El dueño de flota podrá dar de alta autobuses definiendo código de unidad, número de placa, modelo, capacidad total de asientos (`capacidad`) y colegio base opcional (`colegio_asignado`, por defecto `'Múltiples colegios'`), derivando automáticamente los colegios cubiertos según sus estudiantes asignados (`BusService.extractCoveredSchools`).
@@ -57,14 +57,6 @@ Resuelve la falta de visibilidad y desconfianza de los **padres de familia** res
   * **Descripción:** El sistema debe controlar el aforo por autobús, impidiendo sobrecupos y vinculando formalmente cada estudiante inscrito a un asiento físico dentro de una unidad determinada.
   * **Actores:** ACT-03 (Dueño de Flota).
   * **Prioridad:** Alta.
-
-* #### **RF-06: Panel Financiero y Control de Mensualidades**
-  * **Descripción:** Dashboard consolidado para el transportista que calcula:
-    * Total de ingresos recaudados vs. ingresos pendientes del mes.
-    * Tasa porcentual de ocupación de la flota.
-    * Listado de tutores con cuotas "Al día" o "En mora".
-  * **Actores:** ACT-03 (Dueño de Flota).
-  * **Prioridad:** Media / Alta.
 
 * #### **RF-07: Monitoreo Multivehicular de Flota en Vivo con Colores y Filtro Multi-Selección**
   * **Descripción:** Mapa interactivo (`OwnerMapScreen`) con soporte geoespacial que proyecta las rutas óptimas Dijkstra + OSRM y ubicaciones de los autobuses en tiempo real, diferenciando cada unidad por color (polilínea, marcador de bus y pines de alumnos) y permitiendo filtrar dinámicamente 1, 2 o $N$ buses simultáneamente junto con sus colegios destino.
@@ -126,11 +118,6 @@ Resuelve la falta de visibilidad y desconfianza de los **padres de familia** res
 
 * #### **RF-17: Cálculo de ETA y Alerta de Proximidad**
   * **Descripción:** El sistema calculará el tiempo estimado de llegada a la parada y alertará al padre cuando el vehículo se encuentre a menos de 5 o 10 minutos de distancia.
-  * **Actores:** ACT-01 (Padre).
-  * **Prioridad:** Media.
-
-* #### **RF-18: Consulta de Suscripción y Estado de Cuenta**
-  * **Descripción:** El tutor podrá consultar el monto de la mensualidad escolar, fecha límite de pago y el estado de vigencia del cupo de su representado.
   * **Actores:** ACT-01 (Padre).
   * **Prioridad:** Media.
 
@@ -197,7 +184,7 @@ Resuelve la falta de visibilidad y desconfianza de los **padres de familia** res
   * **Requisito:** En la base de datos PostgreSQL/Supabase, las políticas de RLS deben garantizar estrictamente que:
     * Un padre **únicamente** pueda consultar la ubicación del autobús y los datos del estudiante del cual es tutor legal.
     * Un conductor **únicamente** acceda a los estudiantes asignados a su unidad de transporte activa.
-    * Un transportista **únicamente** visualice las unidades y cobros que pertenezcan a su propia empresa o flota.
+    * Un transportista **únicamente** visualice las unidades que pertenezcan a su propia empresa o flota.
 
 ---
 
@@ -218,16 +205,21 @@ Resuelve la falta de visibilidad y desconfianza de los **padres de familia** res
 | :--- | :---: | :---: | :---: |
 | **RF-01: Auth & Roles** | ✅ Conectado (`login_screen.dart`) | Conectado a Supabase Auth + tabla `perfiles` | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
 | **RF-04: Registro Autobuses** | ✅ Conectado (`register_bus_screen.dart`) | `INSERT` en tabla `autobuses` con validaciones | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
-| **RF-06: Métricas y Cobros** | ✅ Conectado (`owner_home_screen.dart`) | `StudentService.getFleetFinancialSummary()` en vivo | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
-| **RF-07: Mapa de Flota Dueño** | ✅ Conectado (`owner_map_screen.dart`) | Suscripción WebSocket Realtime a `autobuses` | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
-| **RF-09: Abordaje Facial AI** | ✅ Conectado (`facial_boarding_dialog.dart`) | Persistencia y broadcast en `asistencia_diaria` | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
-| **RF-11: Inasistencias Alumno** | ✅ Conectado (`student_home_screen.dart`) | `AttendanceService.reportAbsence()` en tiempo real | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
-| **RF-14: Mapa GPS Padre** | ✅ Conectado (`simulated_map_screen.dart`) | Stream satelital reactivo desde `BusService` | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
-| **RF-03/RNF-12: Trust & Safety** | ✅ Conectado (`trust_safety_dialog.dart`) | Certificación documental de chofer y RTM | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
-| **Warnings Flutter 3.22+** | ✅ **Completado:** 0 advertencias, 0 errores | `flutter analyze` y `flutter test` con 100% éxito | <span style="color:green;font-weight:bold;">✅ 100% Completado</span> |
+| **RF-07: Monitoreo Multivehicular de Flota en Vivo** | ✅ Conectado (`owner_map_screen.dart`) | Suscripción WebSocket Realtime a `autobuses`, filtro multi-bus y colores por unidad | <span style="color:green;font-weight:bold;">✅ Completado</span> |
+| **RF-09: Abordaje Facial AI** | ✅ Conectado (`facial_boarding_dialog.dart`) | Persistencia y broadcast en `asistencia_diaria` | <span style="color:green;font-weight:bold;">✅ Completado</span> |
+| **RF-11: Inasistencias y Rutas Multi-Colegio** | ✅ Conectado (`student_home_screen.dart`, `driver_dijkstra_routing_screen.dart`) | `AttendanceService.reportAbsence()` y `RouteOptimizerService` (Dijkstra + OSRM) en tiempo real | <span style="color:green;font-weight:bold;">✅ Completado</span> |
+| **RF-14: Mapa GPS Padre y Selector Domicilio** | ✅ Conectado (`simulated_map_screen.dart`, `student_location_picker_screen.dart`) | Stream satelital reactivo, coordenadas DD/DMM/DMS y snap OSRM | <span style="color:green;font-weight:bold;">✅ Completado</span> |
+| **RF-03/RNF-12: Trust & Safety** | ✅ Conectado (`trust_safety_dialog.dart`) | Certificación documental de chofer y RTM | <span style="color:green;font-weight:bold;">✅ Completado</span> |
+| **Calidad, Migraciones y Pruebas Modulares** | ✅ `test/modulos/` (5 archivos, 23 pruebas escritas) | 9 migraciones SQL + SonarQube `Quality Gate: Passed` (`30.9%` cobertura base) | <span style="color:green;font-weight:bold;">✅ Verificado con correcciones</span> |
 
 ---
 
-## 📌 6. Conclusión del Proyecto
+## 📌 6. Registro Transparente de Pruebas, Fallos Previos y Soluciones
 
-Todas las fases de desarrollo (Fase 0 a Fase 6) han sido completadas con éxito, verificadas mediante pruebas automáticas y validadas de extremo a extremo en navegador.
+Durante la validación del sistema no todo funcionó a la primera. En las pruebas realizadas se detectaron y corrigieron los siguientes fallos reales:
+
+1. **Desbordamiento de pantalla con el teclado abierto y en teléfonos angostos (`360px`):** Al abrir el teclado virtual en selectores (como la búsqueda de colegio en `SchoolSelectorField`) o ver tarjetas en cabina y alertas en pantallas pequeñas, parte del contenido se recortaba o producía errores visuales. Se ajustó la altura del modal restando el espacio del teclado virtual y se hicieron flexibles las filas y textos largos.
+2. **Error de navegación y bloqueo al cerrar el selector de ubicación:** Al confirmar una ubicación en `StudentLocationPickerScreen` o regresar tras reportar un incidente (`ReportIncidentScreen`), la pantalla intentaba cerrar una ruta inexistente o dejaba recursos del mapa sin liberar, lo que incluso dejaba colgada la prueba automatizada al finalizar. Se añadió validación previa de si se puede retroceder (`canPop()`), redirección segura a la pantalla del conductor cuando aplica y limpieza explícita del controlador del mapa al salir.
+3. **Choques de IDs duplicados (`23505`) al guardar después de los datos de ejemplo:** Al crear nuevas unidades o registros tras ejecutar `seed.sql`, la base de datos rechazaba el guardado por reutilizar IDs del `1` en adelante. Se corrigió con la migración `20261116000007_fix_sequences_and_rls_checks.sql`, que resincroniza los contadores automáticos de cada tabla y asegura `REPLICA IDENTITY FULL` para actualizaciones en tiempo real.
+4. **Rutas limitadas a un solo colegio por autobús y errores silenciosos de red:** Un bus no podía agrupar correctamente alumnos de distintos colegios, y cuando fallaba la conexión local (`127.0.0.1:54321`) o las políticas híbridas, algunas pantallas no mostraban error al usuario. Se añadió soporte multi-colegio (`20261116000008_bus_multi_school_support.sql` y `BusService.extractCoveredSchools`), políticas híbridas (`20261025000003`) y propagación clara de errores con respaldo offline para Penonomé en OSRM.
+5. **Alcance de la suite de pruebas:** Se retiraron las pruebas antiguas por función para organizar `5` archivos por módulo (`23` pruebas definidas en total). En la corrida completa verificada el 14/11/2026 pasaron `19/19` pruebas tras resolver el bloqueo del selector de ubicación, con `0` incidencias en `flutter analyze` y **Quality Gate Passed** en SonarQube; posteriormente (16/11/2026) se agregaron `4` pruebas adicionales para multi-colegio, Dijkstra/telemetría, selector de colegio con teclado y mapa multi-bus.
