@@ -52,3 +52,7 @@ supabase/.branches/
 supabase/.temp/
 *.env
 docker.env
+
+# Grafana k6 Load Tests (secretos locales y reportes)
+load_tests/k6/.env
+load_tests/k6/results/

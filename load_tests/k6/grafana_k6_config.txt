@@ -1,0 +1,11 @@
+# Plantilla predeterminada (no ignorada por Git) para Grafana Cloud + k6 en SmartRoute
+# Copia este contenido a `load_tests/k6/.env` y reemplaza únicamente <TU_CREDENCIAL_BASE64>.
+
+SUPABASE_URL=http://127.0.0.1:54321
+SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
+
+K6_OTEL_EXPORTER_PROTOCOL=http/protobuf
+K6_OTEL_HTTP_EXPORTER_ENDPOINT=otlp-gateway-prod-us-east-6.grafana.net
+K6_OTEL_HTTP_EXPORTER_URL_PATH=/otlp/v1/metrics
+K6_OTEL_HEADERS=Authorization=Basic <TU_CREDENCIAL_BASE64>
+K6_OTEL_SERVICE_NAME=smartroute-k6

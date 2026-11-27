@@ -1,8 +1,8 @@
 # 🗺️ Plan Maestro de Fases de Implementación - SmartRoute
 
-> **Estado del Proyecto:** Transición de Mock Frontend a Backend PostgreSQL / Supabase Realtime  
-> **Fecha de Actualización:** Octubre 2026  
-> **Entorno:** Local Docker Desktop + Supabase CLI + Flutter 3.x  
+> **Estado del Proyecto:** Integrado en `main` (`PruebaBackend` + `UI-UX-FacialBiometric` + soporte multi-colegio)  
+> **Última actualización:** Noviembre 2026  
+> **Entorno:** Local Docker Desktop + Supabase CLI + Flutter 3.x + SonarQube 10.6  
 
 ---
 
@@ -84,9 +84,8 @@
     * Feedback visual con indicadores de carga y SnackBars de éxito/error.
   * **`OwnerHomeScreen`:**
     * Migrado a componente con estado reactivo (`StatefulWidget`).
-    * Métricas financieras reales integradas con `StudentService.getFleetFinancialSummary()`.
-    * Listado dinámico de unidades escolares desde PostgreSQL con fallback resiliente.
-    * Control de cobro de mensualidades escolares enlazado a `StudentService.getAllStudents()`.
+    * Listado dinámico de unidades escolares desde PostgreSQL (`BusService`) con asignación de conductores, cupos y colegios cubiertos (`BusService.extractCoveredSchools`).
+    * Pasarela de pago y control de cobros de mensualidades comentados temporalmente en UI por no formar parte de esta entrega.
     * Mecanismo de recarga suave "Pull-to-refresh" (`RefreshIndicator`) y botón en AppBar.
   * **`OwnerMapScreen`:**
     * Suscrito al stream WebSocket en tiempo real de `BusService.streamAllBuses()`.
@@ -155,11 +154,15 @@
     * Solución de tokens GoTrue para permitir inicios de sesión inmediatos sin confirmación manual de correos.
   * **Informe de Auditoría de Políticas RLS:**
     * Documento formal generado en `docs/auditoria_seguridad_rls.md` certificando el aislamiento de datos entre transportistas, choferes y tutores.
-  * **Suite de Pruebas Automatizadas y Análisis Estático:**
-    * `flutter analyze`: **0 errores, 0 advertencias (No issues found!)**.
-    * `flutter test`: **21 tests unitarios y de widgets aprobados al 100%** (caja blanca, modelos, serialización, estados de abordaje, cálculo de cupos y renderizado de TrustSafetyDialog).
-  * **Validación E2E en Navegador:**
-    * Flujo completo probado en Chrome con subagente de navegador: inicio de sesión de transportista (`dueno@smartroute.com`), apertura y prueba del Sello de Confianza, cierre de sesión y logeo de conductor (`conductor@smartroute.com`) en cabina activa.
+  * **Migraciones Incrementales de Base de Datos (`9` archivos en `supabase/migrations/`):**
+    * Además de las migraciones iniciales (`20261023..20261025`), se añadieron `20261114000005_add_pickup_coordinates_estudiantes.sql`, `20261114000006_enable_realtime_estudiantes_paradas.sql`, `20261116000007_fix_sequences_and_rls_checks.sql` (resincronización de IDs `bigserial` tras errores `23505` al insertar luego de `seed.sql`) y `20261116000008_bus_multi_school_support.sql` (soporte multi-colegio por autobús).
+  * **Suite de Pruebas Modulares (`test/modulos/`) y Análisis Estático:**
+    * Se reemplazaron las 4 pruebas anteriores por función por **5 archivos modulares** (`23` pruebas definidas en total: `3` en autenticación, `5` en conductor, `6` en núcleo, `5` en padre y `4` en transportista).
+    * En la ejecución completa del 14/11/2026 pasaron `19/19` pruebas tras corregir el bloqueo al cerrar `StudentLocationPickerScreen`, con `0` incidencias en `flutter analyze` y **Quality Gate Passed** en SonarQube (`30.9%` cobertura); el 16/11/2026 (`7ce2689`) se sumaron las 4 pruebas de multi-colegio, Dijkstra/telemetría, selector con teclado y mapa multi-bus (pendientes de re-ejecución en terminal).
+  * **Hallazgos Reales Corregidos Durante las Pruebas (Regla 5):**
+    * **Teclado y pantallas pequeñas (`360px`):** Se corrigieron desbordamientos visuales en tarjetas, encabezados de cabina y en el diálogo buscable de colegios (`SchoolSelectorField`) ajustando su altura al teclado virtual.
+    * **Navegación y cierre de vistas:** Se protegió `canPop()` al volver desde `ReportIncidentScreen` y `StudentLocationPickerScreen`, además de liberar el controlador del mapa al salir.
+    * **Backend local y errores ocultos:** Se corrigieron choques de IDs duplicados (`23505`), políticas híbridas (`20261025000003`) y propagación de errores en servicios cuando falla `127.0.0.1:54321`.
 
 ---
 

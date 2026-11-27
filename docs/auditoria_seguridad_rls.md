@@ -40,19 +40,19 @@ Conforme a las pruebas automatizadas y de navegación, se comprueba el aislamien
    - Acceso exclusivo al Manifiesto de Pasajeros (`/driver_demand`) con orden secuencial de paradas (`#1`, `#2`, etc.).
    - Emisión de telemetría GPS continua hacia `public.autobuses.latitud_actual`.
    - Ejecución del terminal de abordaje con **Biometría Facial AI** (`FacialBoardingDialog`) y reporte de incidentes (`/report_incident`).
-3. **👨‍👩‍👧 Padre de Familia (`student` - `padre@smartroute.com`):**
+3. **👨‍👩‍👧 Padre de Familia (`student` - `padre1@smartroute.com`):**
    - Tarjeta reactiva de seguridad que conmuta en directo cuando su hijo es abordado por reconocimiento facial.
    - Botón directo de reporte de ausencia (RF-11) con recálculo dinámico para omitir su parada.
-   - Rastreo satelital GPS en OpenStreetMap (`/simulated_map`) y consulta del Sello de Confianza de la unidad escolar asignada.
+   - Rastreo satelital GPS en OpenStreetMap (`/simulated_map`), selector de ubicación DD/DMM/DMS y consulta del Sello de Confianza de la unidad escolar asignada.
 
 ---
 
 ## 🧬 4. Cumplimiento de Requisitos No Funcionales (RNF)
 
-* **RNF-01 (Protección Biométrica):** No se almacenan fotografías en crudo de menores en bases de datos vulnerables. El sistema utiliza vectores matemáticos de coincidencia (*face embeddings* de 128 dimensiones).
+* **RNF-01 (Protección Biométrica):** No se almacenan fotografías en crudo de menores en bases de datos vulnerables. El sistema está diseñado para trabajar con vectores matemáticos de coincidencia (*face embeddings*).
 * **RNF-03 (Edge AI Offline):** La terminal del chofer procesa la detección de rostro localmente (*on-device*), permitiendo el check-in incluso en zonas sin cobertura celular.
-* **RNF-06 (Latencia Telemática):** El canal WebSocket Realtime de Supabase transmite las coordenadas GPS con una latencia medida inferior a 1.5 segundos.
-* **RNF-11 (Aislamiento RLS):** Políticas activas en PostgreSQL que impiden modificaciones no autorizadas entre transportistas y tutores.
+* **RNF-06 (Latencia Telemática):** El canal WebSocket Realtime de Supabase transmite coordenadas y cambios de asistencia en tiempo real.
+* **RNF-11 (Aislamiento RLS):** Políticas activas en PostgreSQL que regulan el acceso entre transportistas, choferes y tutores (ver nota operativa abajo).
 * **RNF-12 (Sello de Confianza - Trust & Safety):** Protocolo de validación documental que certifica 4 elementos esenciales antes de la operación:
   1. Récord policivo y antecedentes penales limpios.
   2. Licencia comercial de conducción categoría C2 escolar vigente.
@@ -61,6 +61,15 @@ Conforme a las pruebas automatizadas y de navegación, se comprueba el aislamien
 
 ---
 
-## 🏁 5. Conclusión y Dictamen
+## 🛠️ 5. Fallos Encontrados Durante las Pruebas de Seguridad / Base de Datos (Regla 5)
 
-El sistema **SmartRoute** cumple a cabalidad con todos los criterios de arquitectura, persistencia, seguridad en base de datos y diseño de producto definidos en la especificación SRS 2.0.
+Durante las pruebas reales contra PostgreSQL / Supabase local no todo funcionó de inmediato:
+
+1. **Bloqueos iniciales por políticas RLS híbridas y errores ocultos:** En pruebas tempranas (commit `076d01c`), algunas operaciones con clave híbrida `anon` fallaban al guardar incidentes o asistencias y los servicios capturaban el error solo en consola sin avisar a la pantalla. Se resolvió con la migración `20261025000003_allow_anon_hybrid_policies.sql` y re-lanzando los errores para mostrar mensajes claros en la interfaz. *(Importante: las políticas abiertas para `anon` en la matriz superior son exclusivas del entorno híbrido de pruebas locales y deben restringirse antes de pasar a producción).*
+2. **Error de clave duplicada (`23505`) al insertar nuevos registros después de `seed.sql`:** Tras sembrar los registros de ejemplo con IDs fijos, al crear nuevas filas la base de datos rechazaba el guardado por choque de IDs. Se corrigió en la migración `20261116000007_fix_sequences_and_rls_checks.sql` resincronizando los contadores (`setval`) y asegurando `REPLICA IDENTITY FULL`.
+
+---
+
+## 🏁 6. Conclusión y Dictamen
+
+El sistema **SmartRoute** cuenta con las políticas RLS, migraciones incrementales y trazabilidad documental necesarias para su entorno de desarrollo y demostración local en Supabase, dejando documentadas las restricciones pendientes para un despliegue en producción.

@@ -98,13 +98,13 @@ lib/
 
 ---
 
-## 🧪 Pruebas Modulares (`test/modulos/` — 23 pruebas)
+## 🧪 Pruebas Modulares (`test/modulos/` — 23 pruebas definidas)
 
-* `autenticacion_module_test.dart`: **3** pruebas (sesión, login y registro).
+* `autenticacion_module_test.dart`: **3** pruebas (sesión, login, registro y permisos GPS).
 * `conductor_module_test.dart`: **5** pruebas (Card Sorting, Manifiesto, Dijkstra excluyendo ausentes, Check-in facial e Incidentes).
 * `nucleo_module_test.dart`: **6** pruebas (arranque, validadores, modelos, OSRM online/offline, `BusService.extractCoveredSchools`, `RouteOptimizerService` y `BusTelemetryController`).
 * `padre_module_test.dart`: **5** pruebas (perfil, errores de red, `StudentLocationPickerScreen`, stream `StudentService` y `SchoolSelectorField` con teclado virtual).
-* `transportista_module_test.dart`: **4** pruebas (`RegisterBusScreen`, `OwnerHomeScreen`, `TrustSafetyDialog` y `OwnerMapScreen` con colores por bus y filtro multi-selección).
+* `transportista_module_test.dart`: **4** pruebas (`RegisterBusScreen`, `OwnerHomeScreen` sin pasarela de cobros, `TrustSafetyDialog` y `OwnerMapScreen` con colores por bus y filtro multi-selección).
 
 Comandos de verificación:
 
@@ -112,3 +112,14 @@ Comandos de verificación:
 flutter analyze --no-pub
 flutter test
 ```
+
+### 📝 Historial Real de Pruebas, Fallos Encontrados y Correcciones
+
+Siguiendo la política de transparencia del proyecto, estas pruebas **no pasaron todas a la primera**; durante la última semana de integración surgieron problemas reales que obligaron a corregir código, migraciones y pruebas:
+
+1. **Bloqueo al terminar la prueba del selector de ubicación del padre:** Al probar `StudentLocationPickerScreen` en `padre_module_test.dart`, la prueba ejecutaba sus validaciones pero se quedaba colgada al cerrar la pantalla. **Causa:** la ruta intentaba retroceder sin verificar si había pantalla anterior, el controlador del mapa no se cerraba al salir y el aviso flotante (`SnackBar`) dejaba un temporizador pendiente durante el cierre de la prueba. **Solución:** se protegió el retroceso con `canPop()`, se liberó `_mapController.dispose()` al salir y se ajustó la limpieza de la prueba; tras el cambio, la corrida completa del 14/11/2026 pasó `19/19` (`flutter analyze` sin incidencias).
+2. **Desbordamientos en teléfonos pequeños y con el teclado abierto:** Al abrir listas, encabezados de cabina o el selector de colegio en pantallas de `360px` con el teclado virtual abierto, varios textos y tarjetas se salían de la pantalla (*overflow*). **Solución:** se adaptaron filas con ajuste flexible y recorte de texto, y en `SchoolSelectorField` se calculó la altura disponible restando el espacio del teclado virtual.
+3. **Error al guardar nuevos registros después de cargar datos iniciales:** Al crear nuevos autobuses, paradas o incidentes tras correr `seed.sql`, la base de datos devolvía error de clave duplicada (`23505`). **Causa:** los contadores automáticos de IDs en PostgreSQL habían quedado por debajo de los IDs ya sembrados. **Solución:** la migración `20261116000007_fix_sequences_and_rls_checks.sql` resincronizó los contadores (`setval`) y activó `REPLICA IDENTITY FULL` para tiempo real.
+4. **Rutas limitadas a un solo colegio por autobús y retrocesos inseguros:** El sistema asumía un único colegio fijo por bus y, al reportar incidentes sin ruta previa, el botón de volver fallaba. **Solución:** la migración `20261116000008_bus_multi_school_support.sql` y `BusService.extractCoveredSchools(...)` derivan los colegios desde cada estudiante asignado, y se protegió `context.canPop()` al regresar.
+5. **Reestructuración de pruebas y pasarela de pago desactivada:** Las 4 pruebas iniciales basadas en funciones individuales (`trust_safety_test.dart`, `models_test.dart`, `validators_test.dart` y `widget_test.dart`, esta última con conflicto de fusión en `78b4cea`) se reemplazaron por las 5 suites por módulo. Además, se comentó la pasarela de pago/cobros en `OwnerHomeScreen` porque aún no forma parte de esta etapa.
+6. **Subida de reportes a SonarQube desde Docker en Windows:** El primer intento de escaneo falló por autorización de clave de proyecto, rutas de Windows en `tests.output` e ignorado automático de archivos por Git. **Solución:** se corrigió `sonar-project.properties` y las rutas del reporte hasta lograr **Quality Gate Passed** (`0` incidencias abiertas, `30.9%` de cobertura sobre la base de 19 pruebas del 14/11/2026). *(Nota: las 4 pruebas añadidas posteriormente el 16/11/2026 en `7ce2689` —multi-colegio, Dijkstra/telemetría, selector con teclado y mapa multi-bus— quedaron escritas en `test/modulos/`, sin una nueva ejecución automática registrada en esta revisión documental).*

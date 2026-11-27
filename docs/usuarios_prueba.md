@@ -35,13 +35,15 @@ Este documento contiene las cuentas fijas y determinísticas del entorno de desa
 
 ### B. Pasajeros Asignados (`public.estudiantes_pasajeros`)
 * **Mateo Gómez (ID: 1):**
-  * **Tutor Legal:** Carlos Gómez (`c0000000-0000-0000-0000-000000000003` / `padre@smartroute.com`)
+  * **Tutor Legal:** Carlos Gómez (`c0000000-0000-0000-0000-000000000003` / `padre1@smartroute.com`)
   * **Autobús:** `BUS-01` (Parada #1)
-  * **Colegio:** Colegio San José
+  * **Colegio:** Colegio Ángel María Herrera
 * **Sofía Ramírez (ID: 2):**
   * **Tutora Legal:** Elena Ramírez (`c0000000-0000-0000-0000-000000000004` / `padre2@smartroute.com`)
   * **Autobús:** `BUS-01` (Parada #2)
-  * **Colegio:** Colegio San José
+  * **Colegio:** Colegio Ángel María Herrera
+
+*(Nota: En `supabase/seed.sql` existen 8 estudiantes sembrados entre `BUS-01` y `BUS-02`, con colegios variados en Penonomé).*
 
 ---
 
