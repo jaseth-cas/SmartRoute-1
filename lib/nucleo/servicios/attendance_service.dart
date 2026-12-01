@@ -6,6 +6,9 @@ import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
 
 /// Servicio para el control y sincronización de asistencia diaria, ausencias y abordaje biométrico.
 class AttendanceService {
+  static const String methodFacialBiometric = 'biometrico_facial';
+  static const String methodManualJustified = 'manual_justificado';
+
   final SupabaseClient? _injectedClient;
 
   AttendanceService({SupabaseClient? supabaseClient}) : _injectedClient = supabaseClient;
@@ -64,14 +67,18 @@ class AttendanceService {
     };
   }
 
-  /// Registra el abordaje del estudiante en el autobús (Biometría Facial AI o Contingencia Manual)
+  /// Registra el abordaje del estudiante en el autobús (`biometrico_facial` o `manual_justificado`)
   /// y envía notificación push inmediata de Prueba de Vida al padre (RF-09, RF-10, RF-15).
   Future<void> checkInPassenger({
     required int studentId,
-    String method = 'Biometría Facial AI',
+    String method = methodFacialBiometric,
     String jornada = 'manana',
+    double? biometricSimilarity,
+    String? justification,
   }) async {
     final timeStr = _formatCurrentTime();
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final cleanedJustification = justification?.trim();
 
     try {
       await _supabase.from('asistencia_diaria').upsert(
@@ -82,6 +89,11 @@ class AttendanceService {
           'estado': 'onboard',
           'hora_abordaje': timeStr,
           'metodo_abordaje': method,
+          'actualizado_en': nowIso,
+          if (biometricSimilarity != null)
+            'similitud_biometrica': double.parse(biometricSimilarity.toStringAsFixed(4)),
+          if (cleanedJustification != null && cleanedJustification.isNotEmpty)
+            'observacion_abordaje': cleanedJustification,
         },
         onConflict: 'estudiante_id,fecha,jornada',
       ).timeout(const Duration(seconds: 4));
@@ -89,12 +101,22 @@ class AttendanceService {
       final meta = await _fetchStudentNotificationMeta(studentId);
       final studentName = meta['name']!;
       final busCode = meta['busCode']!;
+      final methodLabel = method == methodFacialBiometric
+          ? 'Biometría Facial'
+          : method == methodManualJustified
+              ? 'Manual Justificado'
+              : method;
+      final detailSuffix = (cleanedJustification != null && cleanedJustification.isNotEmpty)
+          ? ' Motivo: $cleanedJustification.'
+          : (biometricSimilarity != null
+              ? ' Coincidencia: ${(biometricSimilarity * 100).toStringAsFixed(1)}%.'
+              : '');
 
       // RF-15: Disparar notificación push inmediata de confirmación de abordaje
       await _supabase.from('notificaciones').insert({
         'autobus_codigo': busCode,
-        'titulo': 'Abordaje Confirmado ($method)',
-        'mensaje': '$studentName abordó el autobús $busCode de forma segura a las $timeStr.',
+        'titulo': 'Abordaje Confirmado ($methodLabel)',
+        'mensaje': '$studentName abordó el autobús $busCode de forma segura a las $timeStr.$detailSuffix',
         'tipo': 'system',
         'leida': false,
       }).timeout(const Duration(seconds: 3));
@@ -109,8 +131,13 @@ class AttendanceService {
   Future<void> checkOutPassenger({
     required int studentId,
     String jornada = 'manana',
+    String? method,
+    double? biometricSimilarity,
+    String? justification,
   }) async {
     final timeStr = _formatCurrentTime();
+    final nowIso = DateTime.now().toUtc().toIso8601String();
+    final cleanedJustification = justification?.trim();
 
     try {
       await _supabase.from('asistencia_diaria').upsert(
@@ -119,6 +146,13 @@ class AttendanceService {
           'fecha': _todayDate,
           'jornada': jornada,
           'estado': 'delivered',
+          'hora_abordaje': timeStr,
+          'actualizado_en': nowIso,
+          if (method != null && method.trim().isNotEmpty) 'metodo_abordaje': method.trim(),
+          if (biometricSimilarity != null)
+            'similitud_biometrica': double.parse(biometricSimilarity.toStringAsFixed(4)),
+          if (cleanedJustification != null && cleanedJustification.isNotEmpty)
+            'observacion_abordaje': cleanedJustification,
         },
         onConflict: 'estudiante_id,fecha,jornada',
       ).timeout(const Duration(seconds: 4));
@@ -127,11 +161,16 @@ class AttendanceService {
       final studentName = meta['name']!;
       final busCode = meta['busCode']!;
       final schoolName = meta['schoolName']!;
+      final methodLabel = method == methodFacialBiometric
+          ? ' (Biometría Facial)'
+          : method == methodManualJustified
+              ? ' (Manual Justificado)'
+              : '';
 
       // RF-15: Disparar notificación push de llegada segura al colegio
       await _supabase.from('notificaciones').insert({
         'autobus_codigo': busCode,
-        'titulo': 'Llegada Segura al Colegio',
+        'titulo': 'Llegada Segura al Colegio$methodLabel',
         'mensaje': '$studentName ingresó a $schoolName a las $timeStr.',
         'tipo': 'info',
         'leida': false,

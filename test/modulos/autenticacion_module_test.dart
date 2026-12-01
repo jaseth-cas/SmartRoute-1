@@ -180,6 +180,91 @@ void main() {
       );
     });
 
+    test('AuthService exige coincidencia exacta de mayúsculas y minúsculas en correo y contraseña', () async {
+      bool signOutCalled = false;
+
+      final mockHttp = MockClient((req) async {
+        if (req.url.path == '/auth/v1/token' && req.method == 'POST') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          final email = body['email']?.toString() ?? '';
+          final password = body['password']?.toString() ?? '';
+          // Simula GoTrue: correo insensible a mayúsculas en servidor, contraseña sensible a mayúsculas
+          if (email.toLowerCase() == 'jaseth@gmail.com' &&
+              password == 'ClaveSegura1!') {
+            return _jsonResp(req, {
+              'access_token': 'fake.jwt.token',
+              'token_type': 'bearer',
+              'expires_in': 3600,
+              'refresh_token': 'fake.refresh.token',
+              'user': {
+                'id': '4e7dae80-b649-4d44-b4d1-d8155a8588ac',
+                'aud': 'authenticated',
+                'role': 'authenticated',
+                'email': 'jaseth@gmail.com',
+                'user_metadata': {'exact_email': 'jaseth@gmail.com'},
+                'app_metadata': {},
+                'created_at': '2026-12-01T20:00:00Z',
+              },
+            });
+          }
+          return _jsonResp(
+            req,
+            {'error': 'invalid_grant', 'error_description': 'Invalid login credentials'},
+            status: 400,
+          );
+        }
+        if (req.url.path == '/rest/v1/perfiles' && req.method == 'GET') {
+          return _jsonResp(req, {
+            'id': '4e7dae80-b649-4d44-b4d1-d8155a8588ac',
+            'nombre': 'Jaseth',
+            'email': 'jaseth@gmail.com',
+            'rol': 'student',
+          });
+        }
+        if (req.url.path == '/auth/v1/logout') {
+          signOutCalled = true;
+          return _jsonResp(req, {}, status: 204);
+        }
+        return _jsonResp(req, []);
+      });
+
+      final service = AuthService(
+        supabaseClient: SupabaseClient(
+          SupabaseConfig.supabaseUrl,
+          SupabaseConfig.anonKey,
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+          httpClient: mockHttp,
+        ),
+        httpClient: mockHttp,
+      );
+
+      // Coincidencia exacta -> permite ingresar
+      final ok = await service.signIn(
+        email: 'jaseth@gmail.com',
+        password: 'ClaveSegura1!',
+      );
+      expect(ok.user?.email, 'jaseth@gmail.com');
+
+      // Correo con mayúscula diferente -> rechazado y cierra sesión
+      await expectLater(
+        () => service.signIn(
+          email: 'Jaseth@gmail.com',
+          password: 'ClaveSegura1!',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+      expect(signOutCalled, isTrue);
+
+      // Contraseña con minúscula diferente -> rechazada
+      await expectLater(
+        () => service.signIn(
+          email: 'jaseth@gmail.com',
+          password: 'clavesegura1!',
+        ),
+        throwsA(isA<AuthException>()),
+      );
+    });
+
     testWidgets('GpsPermissionHelper solicita permisos y activa diálogo GPS en flujo post-login', (tester) async {
       final fake = _FakeGeolocatorPlatform(
         serviceEnabled: false,

@@ -10,14 +10,15 @@ class StudentService {
   static const String _studentColumns =
       'id, nombre, padre_nombre, padre_telefono, padre_id, colegio, '
       'direccion_recogida, autobus_codigo, orden, cuota_mensual, estado_pago, '
-      'latitud_recogida, longitud_recogida';
+      'latitud_recogida, longitud_recogida, biometria_facial_activa, '
+      'descriptor_facial, biometria_registrada_en, biometria_consentimiento_tutor';
   static const String _attendanceColumns =
       'estudiante_id, fecha, jornada, estado, hora_abordaje, metodo_abordaje';
 
   final SupabaseClient? _injectedClient;
 
   /// Stream global en memoria para notificar al instante a todos los módulos
-  /// (Padre, Conductor y Transportista) cuando cambia la ubicación o perfil de un estudiante.
+  /// (Padre, Conductor y Transportista) cuando cambia la ubicación, perfil o biometría de un estudiante.
   static final StreamController<StudentPassengerMock> _locationUpdatesController =
       StreamController<StudentPassengerMock>.broadcast();
 
@@ -25,8 +26,15 @@ class StudentService {
       _locationUpdatesController.stream;
 
   /// Caché de prioridad de cambios realizados en la sesión activa para evitar que
-  /// lecturas asíncronas antiguas pisen una ubicación recién guardada.
+  /// lecturas asíncronas antiguas pisen una ubicación o estado biométrico recién guardado.
   static final Map<int, StudentPassengerMock> _localSessionOverrides = {};
+
+  /// Publica una actualización del estudiante en caché local y stream global.
+  static void notifyStudentUpdated(StudentPassengerMock student) {
+    if (student.id <= 0) return;
+    _localSessionOverrides[student.id] = student;
+    _locationUpdatesController.add(student);
+  }
 
   StudentService({SupabaseClient? supabaseClient}) : _injectedClient = supabaseClient;
 

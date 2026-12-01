@@ -155,7 +155,8 @@ class _LoginScreenState extends State<LoginScreen> {
               'Sin conexión con Supabase (127.0.0.1:54321). Verifica Docker o ejecuta: adb reverse tcp:54321 tcp:54321.';
         } else if (raw.contains('Invalid login credentials') ||
             raw.contains('invalid_credentials')) {
-          msg = 'Correo o contraseña incorrectos en Supabase.';
+          msg =
+              'Correo o contraseña incorrectos (verifica mayúsculas y minúsculas).';
         } else {
           msg = 'No se pudo iniciar sesión: $e';
         }
@@ -403,7 +404,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 12),
         _buildProfileShowcaseCard(
           title: 'Panel SaaS de Transportista',
-          desc: 'Métricas de flota, control de cobros escolares y despacho de unidades.',
+          desc: 'Métricas de flota, asignación de estudiantes y despacho de unidades.',
           icon: Icons.business_center_rounded,
         ),
       ],

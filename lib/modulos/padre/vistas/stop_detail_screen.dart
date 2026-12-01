@@ -87,7 +87,7 @@ class _StopDetailScreenState extends State<StopDetailScreen> {
                 if (context.canPop()) {
                   context.pop();
                 } else {
-                  context.go('/routes');
+                  context.go('/map');
                 }
               },
             ),

@@ -102,31 +102,6 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
     }
   }
 
-  /* [DESHABILITADO TEMPORALMENTE] Pasarela de pago / control de cobros aún no contemplada.
-  Future<void> _cyclePaymentStatus(StudentPassengerMock student) async {
-    final nextStatus = switch (student.paymentStatus) {
-      'Al día' => 'Pendiente',
-      'Pendiente' => 'En mora',
-      _ => 'Al día',
-    };
-
-    final studentService = context.read<StudentService>();
-    await studentService.updatePaymentStatus(
-      studentId: student.id,
-      status: nextStatus,
-    );
-    await _loadFleetData();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Estado de pago de ${student.name}: $nextStatus'),
-        backgroundColor: nextStatus == 'Al día' ? SmartColors.smartGreen : SmartColors.smartRed,
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-  */
-
   Future<void> _showEnrollStudentDialog() async {
     final activeBuses = _buses;
     if (activeBuses.isEmpty) {
@@ -662,27 +637,35 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                         color: SmartColors.deepBlack,
                       ),
                     ),
-                    Column(
-                      children: [
-                        Text(
-                          'FLEET DISPATCH HUB',
-                          style: GoogleFonts.jetBrainsMono(
-                            fontSize: 10,
-                            letterSpacing: 1.5,
-                            fontWeight: FontWeight.w700,
-                            color: SmartColors.deepPetrol,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        children: [
+                          Text(
+                            'FLEET DISPATCH HUB',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontSize: 10,
+                              letterSpacing: 1.3,
+                              fontWeight: FontWeight.w700,
+                              color: SmartColors.deepPetrol,
+                            ),
                           ),
-                        ),
-                        Text(
-                          'Panel Transportista',
-                          style: GoogleFonts.plusJakartaSans(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: SmartColors.deepBlack,
+                          Text(
+                            'Panel Transportista',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: SmartColors.deepBlack,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     const UserAppBarActions(),
                   ],
                 ),
@@ -845,61 +828,6 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                               ),
                             ),
                           ),
-                          /* [DESHABILITADO TEMPORALMENTE] Tarjeta de ingresos / pasarela de pago no contemplada aún.
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: NeumorphicBox(
-                              borderRadius: 20,
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        'INGRESOS',
-                                        style: GoogleFonts.jetBrainsMono(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 1.0,
-                                          color: SmartColors.deepPetrol,
-                                        ),
-                                      ),
-                                      NeumorphicBox(
-                                        isPill: true,
-                                        padding: const EdgeInsets.all(6),
-                                        child: const Icon(
-                                          Icons.payments_rounded,
-                                          size: 14,
-                                          color: SmartColors.primaryCrimson,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    '\$${_financialSummary.totalRevenue.toInt()}',
-                                    style: GoogleFonts.jetBrainsMono(
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w800,
-                                      color: SmartColors.deepBlack,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${_financialSummary.pendingPaymentsCount} pendiente de cobro',
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: SmartColors.deepPetrol.withValues(alpha: 0.7),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          */
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -928,14 +856,13 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Gestión de Cupos y Pasajeros (Control de cobros/pasarela comentado temporalmente)
+                      // Gestión de Cupos y Pasajeros
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Expanded(
                             child: Text(
                               'PASAJEROS Y ASIGNACIÓN DE CUPOS',
-                              // 'CONTROL DE CUOTAS Y MENSUALIDADES',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.jetBrainsMono(
@@ -975,7 +902,6 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                         padding: const EdgeInsets.all(18),
                         child: Column(
                           children: displayPassengers.take(6).map((p) {
-                            // final isPaid = p.paymentStatus == 'Al día';
                             return Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8.0),
                               child: Row(
@@ -1003,27 +929,6 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                                       ],
                                     ),
                                   ),
-                                  /* [DESHABILITADO TEMPORALMENTE] Chip interactivo de pasarela/estado de pago
-                                  NeumorphicBox(
-                                    isPill: true,
-                                    isDark: isPaid,
-                                    isCrimson: !isPaid,
-                                    onTap: () => _cyclePaymentStatus(p),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 6,
-                                    ),
-                                    child: Text(
-                                      p.paymentStatus.toUpperCase(),
-                                      style: GoogleFonts.jetBrainsMono(
-                                        color: Colors.white,
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 0.6,
-                                      ),
-                                    ),
-                                  ),
-                                  */
                                 ],
                               ),
                             );
@@ -1234,6 +1139,7 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                     if (!createNewMode && drivers.isNotEmpty)
                       DropdownButtonFormField<String>(
                         initialValue: selectedDriver?['id']?.toString(),
+                        isExpanded: true,
                         decoration: InputDecoration(
                           labelText: 'Conductor disponible',
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -1241,7 +1147,11 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                         items: drivers.map((d) {
                           return DropdownMenuItem<String>(
                             value: d['id']?.toString(),
-                            child: Text(d['nombre']?.toString() ?? 'Conductor'),
+                            child: Text(
+                              d['nombre']?.toString() ?? 'Conductor',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           );
                         }).toList(),
                         onChanged: (id) {
@@ -1516,14 +1426,19 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          widget.bus.code,
-                          style: GoogleFonts.jetBrainsMono(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            color: SmartColors.deepBlack,
+                        Expanded(
+                          child: Text(
+                            widget.bus.code,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.jetBrainsMono(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16,
+                              color: SmartColors.deepBlack,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         NeumorphicBox(
                           isPill: true,
                           isDark: isOnline,
@@ -1533,6 +1448,8 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                           ),
                           child: Text(
                             widget.bus.status.toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.jetBrainsMono(
                               fontSize: 9,
                               fontWeight: FontWeight.w700,

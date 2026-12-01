@@ -101,7 +101,7 @@ class _StopsScreenState extends State<StopsScreen> {
                 if (context.canPop()) {
                   context.pop();
                 } else {
-                  context.go('/routes');
+                  context.go('/map');
                 }
               },
             ),
@@ -109,7 +109,7 @@ class _StopsScreenState extends State<StopsScreen> {
         ),
       ),
       bottomNavigationBar: StudentBottomBar(
-        currentRoute: '/routes',
+        currentRoute: '/map',
         onNavigate: (route) => context.go(route),
       ),
       body: ResponsiveContent(

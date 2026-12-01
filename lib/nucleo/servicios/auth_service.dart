@@ -25,18 +25,53 @@ class AuthService {
   /// Retorna la sesión activa actual con sus tokens JWT
   Session? get currentSession => _supabase.auth.currentSession;
 
-  /// Inicia sesión con correo y contraseña en Supabase GoTrue
+  /// Inicia sesión con correo y contraseña en Supabase GoTrue aplicando validación
+  /// estricta sensible a mayúsculas y minúsculas (tanto en correo como en contraseña).
   Future<AuthResponse> signIn({
     required String email,
     required String password,
   }) async {
-    return await _supabase.auth.signInWithPassword(
-      email: email.trim(),
+    final typedEmail = email.trim();
+    final response = await _supabase.auth.signInWithPassword(
+      email: typedEmail,
       password: password,
     );
+
+    final user = response.user;
+    if (user != null) {
+      final profile = await fetchUserProfile(user.id);
+      final exactEmailCandidates = <String>[
+        if (profile?['email']?.toString().trim().isNotEmpty == true)
+          profile!['email'].toString().trim(),
+        if (user.userMetadata?['exact_email']?.toString().trim().isNotEmpty == true)
+          user.userMetadata!['exact_email'].toString().trim(),
+        if ((user.email ?? '').trim().isNotEmpty) user.email!.trim(),
+      ];
+
+      final expectedEmail = exactEmailCandidates.firstWhere(
+        (candidate) => candidate.toLowerCase() == typedEmail.toLowerCase(),
+        orElse: () => (user.email ?? '').trim(),
+      );
+
+      if (expectedEmail.isNotEmpty && typedEmail != expectedEmail) {
+        try {
+          await _supabase.auth.signOut();
+        } catch (e) {
+          debugPrint('Aviso cerrando sesión tras correo con capitalización distinta: $e');
+        }
+        throw const AuthException(
+          'Correo o contraseña incorrectos (verifica mayúsculas y minúsculas).',
+          statusCode: '400',
+          code: 'invalid_credentials',
+        );
+      }
+    }
+
+    return response;
   }
 
   /// Registra una nueva cuenta en Supabase y crea su fila en la tabla `perfiles`
+  /// preservando exactamente mayúsculas y minúsculas del correo y la contraseña.
   Future<AuthResponse> signUp({
     required String email,
     required String password,
@@ -44,23 +79,25 @@ class AuthService {
     required UserRole rol,
     String? telefono,
   }) async {
+    final exactEmail = email.trim();
     final response = await _supabase.auth.signUp(
-      email: email.trim(),
+      email: exactEmail,
       password: password,
       data: {
         'nombre': nombre.trim(),
         'rol': rol.name, // 'student', 'driver', 'owner'
+        'exact_email': exactEmail,
       },
     );
 
     final user = response.user;
     if (user != null) {
-      // Insertar el perfil con su rol asignado en la base de datos
+      // Insertar el perfil con su rol asignado y correo exacto en la base de datos
       try {
         await _supabase.from('perfiles').upsert({
           'id': user.id,
           'nombre': nombre.trim(),
-          'email': email.trim(),
+          'email': exactEmail,
           'rol': rol.name,
           'telefono': telefono,
         });

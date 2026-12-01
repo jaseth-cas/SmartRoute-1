@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
+import 'package:smartroute_flutter/modulos/padre/vistas/student_facial_biometrics_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/student_location_picker_screen.dart';
 import 'package:smartroute_flutter/nucleo/modelos/models.dart';
 import 'package:smartroute_flutter/nucleo/servicios/student_service.dart';
@@ -221,6 +222,17 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
                       label: 'COLEGIO DE DESTINO',
                       value: student?.schoolName ?? 'Sin asignar',
                     ),
+                    const Divider(height: 20),
+                    _ProfileInfoItem(
+                      icon: (student?.hasValidFacialBiometrics ?? false)
+                          ? Icons.face_retouching_natural_rounded
+                          : Icons.face_outlined,
+                      label: 'BIOMETRÍA FACIAL',
+                      value: (student?.hasValidFacialBiometrics ?? false)
+                          ? 'Biometría activa (${StudentFacialBiometricsScreen.formatRegistrationDate(student?.biometricsRegisteredAt)})'
+                          : 'Pendiente de registro',
+                      isMono: true,
+                    ),
                   ],
                 ),
               ),
@@ -228,6 +240,23 @@ class _StudentProfileScreenState extends State<StudentProfileScreen> {
 
               const SessionInfoCard(),
               const SizedBox(height: 20),
+
+              PrimaryButton(
+                text: (student?.hasValidFacialBiometrics ?? false)
+                    ? 'GESTIONAR HUELLA FACIAL'
+                    : 'REGISTRAR HUELLA FACIAL',
+                icon: Icons.face_retouching_natural_rounded,
+                onPressed: () async {
+                  await StudentFacialBiometricsScreen.open(
+                    context,
+                    student: student,
+                  );
+                  if (mounted) {
+                    await _loadStudent();
+                  }
+                },
+              ),
+              const SizedBox(height: 14),
 
               PrimaryButton(
                 text: 'UBICAR DOMICILIO EN MAPA',

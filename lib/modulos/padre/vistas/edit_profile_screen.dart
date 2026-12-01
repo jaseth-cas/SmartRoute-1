@@ -19,6 +19,7 @@ import '../../../nucleo/widgets/school_selector_field.dart';
 import '../../../nucleo/utilidades/coordinate_parser.dart';
 import 'package:latlong2/latlong.dart';
 import '../../autenticacion/datos/session_manager.dart';
+import 'student_facial_biometrics_screen.dart';
 import 'student_location_picker_screen.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -401,7 +402,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   initialValue: _schoolCtrl.text,
                   onChanged: (val) => _schoolCtrl.text = val,
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 20),
+
+                _buildFacialBiometricsSection(),
+                const SizedBox(height: 24),
 
                 PrimaryButton(
                   text: _isSaving ? 'GUARDANDO...' : 'GUARDAR CAMBIOS',
@@ -414,6 +418,96 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildFacialBiometricsSection() {
+    final student = _student;
+    final isActive = student?.hasValidFacialBiometrics ?? false;
+    final statusColor = isActive ? SmartColors.smartGreen : Colors.orange.shade700;
+    final statusSubtitle = isActive
+        ? 'Biometría activa • Registrada el ${StudentFacialBiometricsScreen.formatRegistrationDate(student?.biometricsRegisteredAt)}'
+        : 'Pendiente de registro • Autoriza y registra la huella facial de tu hijo(a) para el abordaje escolar.';
+
+    return NeumorphicBox(
+      padding: const EdgeInsets.all(16),
+      borderRadius: BorderRadius.circular(20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  isActive
+                      ? Icons.face_retouching_natural_rounded
+                      : Icons.face_outlined,
+                  color: statusColor,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'BIOMETRÍA FACIAL DEL ESTUDIANTE',
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: SmartColors.deepBlack,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      statusSubtitle,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        color: SmartColors.smartGray,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          PrimaryButton(
+            text: isActive
+                ? 'ACTUALIZAR O PROBAR HUELLA FACIAL'
+                : 'REGISTRAR HUELLA FACIAL',
+            icon: Icons.face_retouching_natural_rounded,
+            isCyan: true,
+            onPressed: () async {
+              if (_student == null || _student!.id <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Primero guarda los datos del estudiante para poder registrar su biometría facial.',
+                    ),
+                    backgroundColor: SmartColors.deepBlue,
+                  ),
+                );
+                return;
+              }
+              await StudentFacialBiometricsScreen.open(
+                context,
+                student: _student,
+              );
+              if (mounted) {
+                await _loadInitialProfile();
+              }
+            },
+          ),
+        ],
       ),
     );
   }

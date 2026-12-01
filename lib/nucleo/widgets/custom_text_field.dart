@@ -35,15 +35,18 @@ class CustomTextField extends StatelessWidget {
       children: [
         // Etiqueta técnica minimalista (tipo "FIELD 3" de Quivox)
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              label.toUpperCase(),
-              style: GoogleFonts.plusJakartaSans(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.2,
-                color: SmartColors.deepBlue.withValues(alpha: 0.85),
+            Expanded(
+              child: Text(
+                label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
+                  color: SmartColors.deepBlue.withValues(alpha: 0.85),
+                ),
               ),
             ),
           ],
@@ -70,6 +73,11 @@ class CustomTextField extends StatelessWidget {
             controller: controller,
             obscureText: isPassword,
             keyboardType: keyboardType,
+            autocorrect:
+                !isPassword && keyboardType != TextInputType.emailAddress,
+            enableSuggestions:
+                !isPassword && keyboardType != TextInputType.emailAddress,
+            textCapitalization: TextCapitalization.none,
             validator: validator,
             onChanged: onChanged,
             maxLines: maxLines,

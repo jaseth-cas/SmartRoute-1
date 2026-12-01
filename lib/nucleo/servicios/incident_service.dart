@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:smartroute_flutter/nucleo/datos/mock_data.dart';
 import 'package:smartroute_flutter/nucleo/modelos/models.dart';
 import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
 
@@ -66,7 +65,7 @@ class IncidentService {
           .limit(50)
           .timeout(SupabaseConfig.defaultTimeout);
 
-      final list = (response as List).map((row) {
+      return (response as List).map((row) {
         final id = row['id'] is int ? row['id'] : int.tryParse(row['id']?.toString() ?? '0') ?? 0;
         final createdAt = row['created_at'] != null
             ? DateTime.tryParse(row['created_at'].toString())?.toLocal()
@@ -99,8 +98,8 @@ class IncidentService {
       debugPrint('Error PostgREST en getNotifications [${e.code}]: ${e.message}');
       return [];
     } catch (e) {
-      debugPrint('Aviso getNotifications (usando fallback local): $e');
-      return MockData.notifications;
+      debugPrint('Aviso getNotifications (sin conexión a Supabase): $e');
+      return [];
     }
   }
 

@@ -159,8 +159,8 @@ class BusService {
       debugPrint('Error PostgREST en getBusByCode [${e.code}]: ${e.message}');
       return null;
     } catch (e) {
-      debugPrint('Aviso getBusByCode (usando fallback local): $e');
-      return MockData.getBusByCode(code);
+      debugPrint('Aviso getBusByCode (sin conexión a Supabase): $e');
+      return null;
     }
   }
 
@@ -180,8 +180,8 @@ class BusService {
       debugPrint('Error PostgREST en getBusesByOwner [${e.code}]: ${e.message}');
       return [];
     } catch (e) {
-      debugPrint('Aviso getBusesByOwner (usando fallback local): $e');
-      return MockData.buses;
+      debugPrint('Aviso getBusesByOwner (sin conexión a Supabase): $e');
+      return [];
     }
   }
 
@@ -622,7 +622,7 @@ class BusService {
   /// Stream en tiempo real de todos los autobuses (Para el mapa del Dueño de Flota)
   Stream<List<BusMock>> streamAllBuses() {
     if (SupabaseConfig.hasCheckedReachability && !SupabaseConfig.isReachable) {
-      return Stream.value(MockData.buses);
+      return Stream.value(const []);
     }
     return _supabase
         .from('autobuses')

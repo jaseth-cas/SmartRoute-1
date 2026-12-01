@@ -53,6 +53,7 @@ class _OwnerMapScreenState extends State<OwnerMapScreen> {
   BusMock? _selectedBus;
   StudentPassengerMock? _selectedStudent;
   bool _isRealtimeActive = false;
+  String _lastRouteSignature = '';
 
   @override
   void initState() {
@@ -228,21 +229,52 @@ class _OwnerMapScreenState extends State<OwnerMapScreen> {
     }
   }
 
-  Future<void> _refreshAllBusRoutes(
+  String _buildRouteSignature(
     List<BusMock> activeBuses,
     List<StudentPassengerMock> allStudents,
-  ) async {
+  ) {
+    final busSig = activeBuses
+        .map((b) => '${b.code}:${b.schoolName ?? ''}')
+        .join('|');
+    final studentSig = allStudents
+        .map(
+          (s) =>
+              '${s.id}:${s.busCode}:${s.status.name}:${s.pickupLatitude?.toStringAsFixed(4)}:${s.pickupLongitude?.toStringAsFixed(4)}:${s.schoolName}',
+        )
+        .join('|');
+    return '$busSig##$studentSig';
+  }
+
+  Future<void> _refreshAllBusRoutes(
+    List<BusMock> activeBuses,
+    List<StudentPassengerMock> allStudents, {
+    bool force = false,
+  }) async {
+    final signature = _buildRouteSignature(activeBuses, allStudents);
+    if (!force && signature == _lastRouteSignature && _busRoutes.isNotEmpty) {
+      return;
+    }
+    _lastRouteSignature = signature;
+
     final nextRoutes = <String, List<LatLng>>{};
     final nextOptimized = <String, OptimizedBusRoute>{};
 
-    for (final bus in activeBuses) {
-      final optimized = await _routeOptimizer.buildOptimalRoute(
-        bus: bus,
-        students: allStudents,
-      );
-      nextOptimized[bus.code] = optimized;
-      if (optimized.polylinePoints.length >= 2) {
-        nextRoutes[bus.code] = optimized.polylinePoints;
+    final computed = await Future.wait(
+      activeBuses.map(
+        (bus) async => MapEntry(
+          bus.code,
+          await _routeOptimizer.buildOptimalRoute(
+            bus: bus,
+            students: allStudents,
+          ),
+        ),
+      ),
+    );
+
+    for (final entry in computed) {
+      nextOptimized[entry.key] = entry.value;
+      if (entry.value.polylinePoints.length >= 2) {
+        nextRoutes[entry.key] = entry.value.polylinePoints;
       }
     }
 
@@ -333,9 +365,10 @@ class _OwnerMapScreenState extends State<OwnerMapScreen> {
       body: SafeArea(
         child: Stack(
           children: [
-            // Mapa satelital interactivo
+            // Mapa satelital interactivo (aislado en RepaintBoundary para mayor fluidez)
             Positioned.fill(
-              child: FlutterMap(
+              child: RepaintBoundary(
+                child: FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
                   initialCenter: AppConstants.penonomeCenter,
@@ -435,12 +468,12 @@ class _OwnerMapScreenState extends State<OwnerMapScreen> {
                                 size: 20,
                               ),
                             ),
-                          );
-                        }(),
-                      ],
+                          ),
+                        ),
                     ],
                   ),
                 ],
+                ),
               ),
             ),
 
@@ -474,37 +507,45 @@ class _OwnerMapScreenState extends State<OwnerMapScreen> {
                               color: SmartColors.deepBlack,
                             ),
                           ),
-                          NeumorphicBox(
-                            isPill: true,
-                            isDark: true,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: _isRealtimeActive ? SmartColors.smartGreen : SmartColors.electricCyan,
-                                    shape: BoxShape.circle,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: NeumorphicBox(
+                              isPill: true,
+                              isDark: true,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    decoration: BoxDecoration(
+                                      color: _isRealtimeActive ? SmartColors.smartGreen : SmartColors.electricCyan,
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  '${buses.length} UNIDADES EN VIVO',
-                                  style: GoogleFonts.jetBrainsMono(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.0,
-                                    color: Colors.white,
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      '${buses.length} UNIDADES EN VIVO',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 1.0,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           NeumorphicBox(
                             isPill: true,
                             padding: const EdgeInsets.all(12),
@@ -632,63 +673,74 @@ class _OwnerMapScreenState extends State<OwnerMapScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            NeumorphicBox(
-                              isPill: true,
-                              isDark: true,
-                              padding: const EdgeInsets.all(10),
-                              child: const Icon(
-                                Icons.directions_bus_rounded,
-                                color: SmartColors.electricCyan,
-                                size: 20,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              NeumorphicBox(
+                                isPill: true,
+                                isDark: true,
+                                padding: const EdgeInsets.all(10),
+                                child: const Icon(
+                                  Icons.directions_bus_rounded,
+                                  color: SmartColors.electricCyan,
+                                  size: 20,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 14),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  visibleBuses.isEmpty
-                                      ? '0 UNIDADES VISIBLES'
-                                      : visibleBuses.length == 1
-                                          ? visibleBuses.first.code
-                                          : '${visibleBuses.length} UNIDADES VISIBLES',
-                                  style: GoogleFonts.jetBrainsMono(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16,
-                                    color: SmartColors.deepBlack,
-                                  ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      visibleBuses.isEmpty
+                                          ? '0 UNIDADES VISIBLES'
+                                          : visibleBuses.length == 1
+                                              ? visibleBuses.first.code
+                                              : '${visibleBuses.length} UNIDADES VISIBLES',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.jetBrainsMono(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 14.5,
+                                        color: SmartColors.deepBlack,
+                                      ),
+                                    ),
+                                    Text(
+                                      visibleBuses.isEmpty
+                                          ? 'Selecciona un bus en el filtro superior'
+                                          : visibleBuses.length == 1
+                                              ? visibleBuses.first.model
+                                              : visibleBuses.map((b) => b.code).join(' • '),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: SmartColors.deepPetrol.withValues(alpha: 0.7),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                Text(
-                                  visibleBuses.isEmpty
-                                      ? 'Selecciona un bus en el filtro superior'
-                                      : visibleBuses.length == 1
-                                          ? visibleBuses.first.model
-                                          : visibleBuses.map((b) => b.code).join(' • '),
-                                  style: GoogleFonts.plusJakartaSans(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: SmartColors.deepPetrol.withValues(alpha: 0.7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                              ),
+                            ],
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         NeumorphicBox(
                           isPill: true,
                           isDark: true,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
+                            horizontal: 10,
+                            vertical: 5,
                           ),
                           child: Text(
                             (_selectedBus?.status ?? 'EN SERVICIO').toUpperCase(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.jetBrainsMono(
-                              fontSize: 10,
+                              fontSize: 9.5,
                               fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
+                              letterSpacing: 0.5,
                               color: SmartColors.electricCyan,
                             ),
                           ),
@@ -701,36 +753,41 @@ class _OwnerMapScreenState extends State<OwnerMapScreen> {
                       isInset: true,
                       borderRadius: 18,
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
+                        horizontal: 12,
                         vertical: 12,
                       ),
                       child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
                         children: [
-                          _TelemetryItem(
-                            label: 'CHOFER',
-                            value: _selectedBus?.driverName ?? 'Sin asignar',
+                          Expanded(
+                            child: _TelemetryItem(
+                              label: 'CHOFER',
+                              value: _selectedBus?.driverName ?? 'Sin asignar',
+                            ),
                           ),
                           Container(
                             width: 1,
                             height: 28,
                             color: SmartColors.deepPetrol.withValues(alpha: 0.15),
                           ),
-                          _TelemetryItem(
-                            label: 'CUPOS',
-                            value:
-                                '${_selectedBus?.seatsOccupied ?? 0}/${_selectedBus?.capacity ?? 0}',
+                          Expanded(
+                            child: _TelemetryItem(
+                              label: 'CUPOS',
+                              value:
+                                  '${_selectedBus?.seatsOccupied ?? 0}/${_selectedBus?.capacity ?? 0}',
+                            ),
                           ),
                           Container(
                             width: 1,
                             height: 28,
                             color: SmartColors.deepPetrol.withValues(alpha: 0.15),
                           ),
-                          _TelemetryItem(
-                            label: 'VELOCIDAD',
-                            value: (_telemetryController?.isPlaying ?? false)
-                                ? '${_telemetryController!.currentSpeedKmH.round()} km/h'
-                                : '${_selectedBus?.currentSpeedKmH ?? 0} km/h',
+                          Expanded(
+                            child: _TelemetryItem(
+                              label: 'VELOCIDAD',
+                              value: (_telemetryController?.isPlaying ?? false)
+                                  ? '${_telemetryController!.currentSpeedKmH.round()} km/h'
+                                  : '${_selectedBus?.currentSpeedKmH ?? 0} km/h',
+                            ),
                           ),
                         ],
                       ),
@@ -965,6 +1022,9 @@ class _TelemetryItem extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
           style: GoogleFonts.jetBrainsMono(
             fontWeight: FontWeight.w800,
             fontSize: 12,

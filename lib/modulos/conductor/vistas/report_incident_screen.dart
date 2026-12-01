@@ -4,8 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../../../nucleo/tema/colors.dart';
-import '../../../nucleo/datos/mock_data.dart';
-import '../../../nucleo/modelos/models.dart';
 import '../../../nucleo/widgets/neumorphic_box.dart';
 import '../../../nucleo/widgets/primary_button.dart';
 import '../../../nucleo/widgets/custom_text_field.dart';

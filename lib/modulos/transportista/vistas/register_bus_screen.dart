@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 
 import '../../../nucleo/tema/colors.dart';
 import '../../../nucleo/utilidades/validators.dart';
@@ -375,6 +374,7 @@ class _RegisterBusScreenState extends State<RegisterBusScreen> {
                   if (_drivers.isNotEmpty) ...[
                     DropdownButtonFormField<String?>(
                       initialValue: _selectedDriverId,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: 'Conductor asignado (opcional)',
                         filled: true,
@@ -387,12 +387,20 @@ class _RegisterBusScreenState extends State<RegisterBusScreen> {
                       items: [
                         const DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('Sin asignar por ahora'),
+                          child: Text(
+                            'Sin asignar por ahora',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                         ..._drivers.map(
                           (d) => DropdownMenuItem<String?>(
                             value: d['id']?.toString(),
-                            child: Text(d['nombre']?.toString() ?? 'Conductor'),
+                            child: Text(
+                              d['nombre']?.toString() ?? 'Conductor',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
                         ),
                       ],

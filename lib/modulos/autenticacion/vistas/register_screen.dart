@@ -78,7 +78,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     try {
       final response = await _authService.signUp(
         email: _email.trim(),
-        password: _password.trim(),
+        password: _password,
         nombre: _name.trim(),
         rol: _selectedRole,
         telefono: _phone.trim().isNotEmpty ? _phone.trim() : null,
@@ -289,7 +289,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         if (val != _password) return 'Las contraseñas no coinciden';
                         return null;
                       },
-                      onChanged: (val) => _confirmPassword = val,
                     ),
                     const SizedBox(height: 32),
 

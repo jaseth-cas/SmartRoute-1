@@ -50,7 +50,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
   bool _isCameraExpanded = true;
   final int _activeCamIndex = 0;
   Timer? _clockTimer;
-  String _liveClock = '07:14:28';
+  final ValueNotifier<String> _liveClockNotifier = ValueNotifier<String>('07:14:28');
   final List<String> _cameraAngles = const [
     'CAM-01 [PASILLO]',
     'CAM-02 [PUERTA]',
@@ -80,9 +80,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _currentBusPos = schoolBusPath.first;
     _updateClock();
 
-    // Reloj en vivo de telemetría CCTV
+    // Reloj en vivo de telemetría CCTV (aislado vía ValueNotifier sin reconstruir el mapa cada segundo)
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() => _updateClock());
+      if (mounted) _updateClock();
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -105,6 +105,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
     _locationSub?.cancel();
     _studentService?.unsubscribeChannel(_studentsRealtimeChannel);
     _clockTimer?.cancel();
+    _liveClockNotifier.dispose();
     _telemetryController?.removeListener(_onTelemetryTick);
     _telemetryController?.dispose();
     _mapController.dispose();
@@ -213,7 +214,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
 
   void _updateClock() {
     final now = DateTime.now();
-    _liveClock = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
+    _liveClockNotifier.value =
+        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
   }
 
   void _onTelemetryTick() {
@@ -998,12 +1000,15 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                                 borderRadius: BorderRadius.circular(4),
                                 border: Border.all(color: Colors.white24, width: 0.6),
                               ),
-                              child: Text(
-                                _liveClock,
-                                style: GoogleFonts.jetBrainsMono(
-                                  fontSize: 8.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
+                              child: ValueListenableBuilder<String>(
+                                valueListenable: _liveClockNotifier,
+                                builder: (context, clockText, _) => Text(
+                                  clockText,
+                                  style: GoogleFonts.jetBrainsMono(
+                                    fontSize: 8.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
                             ),

@@ -8,10 +8,16 @@ import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
 import 'package:smartroute_flutter/nucleo/constantes/app_constants.dart';
 import 'package:smartroute_flutter/nucleo/modelos/models.dart';
 import 'package:smartroute_flutter/nucleo/servicios/bus_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/gps_permission_helper.dart';
+import 'package:smartroute_flutter/nucleo/servicios/osrm_routing_service.dart';
+import 'package:smartroute_flutter/nucleo/servicios/route_optimizer_service.dart';
+import 'package:smartroute_flutter/nucleo/servicios/student_service.dart';
+import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
 import 'package:smartroute_flutter/nucleo/tema/colors.dart';
 import 'package:smartroute_flutter/nucleo/widgets/student_bottom_bar.dart';
 import 'package:smartroute_flutter/nucleo/widgets/neumorphic_box.dart';
@@ -37,36 +43,27 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
   bool _isLoadingLocation = true;
   bool isUpdating = false;
   String _activeTab = 'Tracking'; // 'Tracking', 'Colegios', 'Analytics', 'Detalles'
-  bool _showSchools = true; // Visibilidad de los puntos rojos de escuelas
+  bool _showSchools = false; // Solo mostrar el colegio del estudiante por defecto (toggle opcional)
   SchoolLocation? _selectedSchool; // Colegio seleccionado para enfocar o ver ficha
 
-  BusMock? _liveBus;
-  StreamSubscription? _busSub;
-
-  // Ruta 1: Desde la Casa del Estudiante hasta la Parada de Recogida (Ruta de acceso en Vía Cristo Rey)
-  final List<LatLng> studentWalkPath = const [
-    LatLng(8.5284, -80.3582), // Casa del Estudiante
-    LatLng(8.5281, -80.3565),
-    LatLng(8.5289, -80.3551),
-    LatLng(8.5268, -80.3533),
-    LatLng(8.5242, -80.3522), // Parada en Vía hacia Sonadora
+  // Datos del estudiante de la sesión actual + ruta completa del autobús asignado
+  StudentPassengerMock? _student;
+  LatLng _homePoint = AppConstants.penonomeCenter;
+  LatLng _schoolPoint = AppConstants.defaultSchoolPoint;
+  List<LatLng> _otherBusHousePoints = const [];
+  List<({String name, LatLng point})> _routeSchools = const [];
+  List<LatLng> _schoolBusPath = const [
+    AppConstants.penonomeCenter,
+    AppConstants.defaultSchoolPoint,
   ];
-
-  // Ruta 2: Recorrido del Autobús Colegial en vivo (Vía hacia Sonadora -> Colegio San José)
-  final List<LatLng> schoolBusPath = const [
-    LatLng(8.5270, -80.3512), // Origen ruta colegial
-    LatLng(8.5242, -80.3522), // Parada de recogida del estudiante
-    LatLng(8.5215, -80.3532), // Vía hacia Sonadora
-    LatLng(8.5186, -80.3541), // Vía hacia Sonadora sur
-    LatLng(8.5172, -80.3540), // Giro de acceso a barriada escolar
-    LatLng(8.5160, -80.3522), // Calle de conexión
-    LatLng(8.5146, -80.3508), // Avenida escolar
-    LatLng(8.5156, -80.3500), // Acceso vehicular
-    LatLng(8.5154, -80.3482), // Colegio San José (Destino)
-  ];
+  double _routeDistanceKm = 1.8;
+  String _lastBusRouteSignature = '';
 
   BusMock? _liveBus;
   StreamSubscription? _busSub;
+  StreamSubscription<StudentPassengerMock>? _locationSub;
+  RealtimeChannel? _studentRealtimeChannel;
+  StudentService? _studentService;
 
   int currentPointIndex = 0;
   Timer? loopTimer;
@@ -77,37 +74,236 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
     super.initState();
     _determinePosition();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _subscribeToLiveBus();
+      _loadIsolatedStudentAndBus();
     });
 
-    // Loop de movimiento de autobús colegial cada 2.5 seg
+    // Loop de movimiento del autobús sobre la ruta real Casa -> Colegio cada 2.5 seg
     loopTimer = Timer.periodic(const Duration(milliseconds: 2500), (timer) {
-      if (!isUpdating && mounted) {
+      if (!isUpdating && mounted && _schoolBusPath.isNotEmpty) {
         setState(() {
-          currentPointIndex = (currentPointIndex + 1) % schoolBusPath.length;
+          currentPointIndex = (currentPointIndex + 1) % _schoolBusPath.length;
         });
       }
     });
   }
 
-  Future<void> _subscribeToLiveBus() async {
+  OsrmRoutingService _resolveOsrmService() {
+    try {
+      return context.read<OsrmRoutingService>();
+    } catch (_) {
+      return OsrmRoutingService();
+    }
+  }
+
+  /// Carga los datos aislados del estudiante del Padre autenticado (su casa y su colegio),
+  /// traza la ruta real en Penonomé vía OSRM y suscribe actualizaciones en tiempo real.
+  Future<void> _loadIsolatedStudentAndBus() async {
+    try {
+      final session = context.read<SessionManager>().currentSession;
+      final studentService = context.read<StudentService>();
+      _studentService = studentService;
+      final userId =
+          SupabaseConfig.client.auth.currentUser?.id ?? session?.userId;
+
+      final student = await studentService.getPrimaryStudent(userId);
+      if (!mounted) return;
+
+      await _subscribeToLiveBus(preferredBusCode: student?.busCode);
+      if (!mounted) return;
+      await _applyStudentContext(student, recenterMap: true);
+
+      _locationSub?.cancel();
+      _locationSub = StudentService.locationUpdatesStream.listen((updated) {
+        if (!mounted) return;
+        if (_student == null || updated.id == _student!.id) {
+          unawaited(_applyStudentContext(updated, recenterMap: true));
+        }
+      });
+
+      _studentRealtimeChannel ??= studentService.subscribeToStudentChanges(
+        channelName: 'padre_live_map_${userId ?? 'anon'}',
+        onChanged: () {
+          if (mounted) {
+            unawaited(_refreshStudentOnly());
+          }
+        },
+      );
+    } catch (e) {
+      debugPrint('Aviso cargando contexto aislado de mapa del Padre: $e');
+      await _subscribeToLiveBus();
+    }
+  }
+
+  Future<void> _refreshStudentOnly() async {
+    try {
+      final session = context.read<SessionManager>().currentSession;
+      final studentService = context.read<StudentService>();
+      final userId =
+          SupabaseConfig.client.auth.currentUser?.id ?? session?.userId;
+      final refreshed = await studentService.getPrimaryStudent(userId);
+      if (mounted && refreshed != null) {
+        await _applyStudentContext(refreshed, recenterMap: false);
+      }
+    } catch (e) {
+      debugPrint('Aviso refrescando estudiante en mapa En Vivo: $e');
+    }
+  }
+
+  Future<void> _applyStudentContext(
+    StudentPassengerMock? student, {
+    required bool recenterMap,
+  }) async {
+    final studentService = context.read<StudentService>();
+    final busService = context.read<BusService>();
+
+    final home = (student?.pickupLatitude != null &&
+            student?.pickupLongitude != null)
+        ? LatLng(student!.pickupLatitude!, student.pickupLongitude!)
+        : AppConstants.penonomeCenter;
+    final school = AppConstants.resolveSchoolPoint(student?.schoolName);
+    final rawDistKm = const Distance().as(LengthUnit.Kilometer, home, school);
+
+    final rawBusCode = (student?.busCode.trim().isNotEmpty ?? false) &&
+            student!.busCode.trim().toUpperCase() != 'SIN ASIGNAR'
+        ? student.busCode
+        : widget.routeCode;
+    final normalizedCode = busService.normalizeBusCode(rawBusCode);
+    final effectiveBusCode = normalizedCode.isNotEmpty ? normalizedCode : 'BUS-01';
+
+    // Cargar todos los estudiantes del autobús asignado para trazar el recorrido completo del bus
+    // (solo se conservan las coordenadas de otras casas, jamás nombres ni datos personales).
+    List<StudentPassengerMock> busStudents = [];
+    try {
+      busStudents = await studentService.getStudentsByBus(effectiveBusCode);
+    } catch (e) {
+      debugPrint('Aviso obteniendo paradas del bus $effectiveBusCode: $e');
+    }
+    if (!mounted) return;
+
+    if (student != null && !busStudents.any((s) => s.id == student.id)) {
+      busStudents = [student, ...busStudents];
+    }
+
+    final otherHouses = <LatLng>[];
+    for (final s in busStudents) {
+      final isCurrentStudent = student != null && s.id == student.id;
+      if (isCurrentStudent) continue;
+      if (s.status == PassengerStatus.absent) continue;
+      if (s.pickupLatitude != null && s.pickupLongitude != null) {
+        otherHouses.add(LatLng(s.pickupLatitude!, s.pickupLongitude!));
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _student = student;
+        _homePoint = home;
+        _schoolPoint = school;
+        _otherBusHousePoints = otherHouses;
+        if (_schoolBusPath.length < 2) {
+          _routeDistanceKm = rawDistKm > 0.05 ? rawDistKm : 0.8;
+          _schoolBusPath = [home, school];
+          currentPointIndex = 0;
+        }
+      });
+    }
+
+    if (recenterMap && mounted) {
+      final midLat = (home.latitude + school.latitude) / 2.0;
+      final midLng = (home.longitude + school.longitude) / 2.0;
+      try {
+        _mapController.move(LatLng(midLat, midLng), _currentZoom);
+      } catch (e) {
+        debugPrint('Mapa aún inicializando cámara: $e');
+      }
+    }
+
+    final routeSignature =
+        '$effectiveBusCode|${student?.id}|${student?.schoolName}|${home.latitude.toStringAsFixed(4)},${home.longitude.toStringAsFixed(4)}|${otherHouses.map((p) => '${p.latitude.toStringAsFixed(4)},${p.longitude.toStringAsFixed(4)}').join(';')}';
+    if (routeSignature == _lastBusRouteSignature && _schoolBusPath.length >= 2) {
+      return;
+    }
+    _lastBusRouteSignature = routeSignature;
+
+    // Trazar la ruta completa del autobús (todas las paradas + colegios) vía Dijkstra + OSRM
+    final osrm = _resolveOsrmService();
+    final optimizer = RouteOptimizerService(osrmService: osrm);
+    final routeBus = _liveBus ??
+        BusMock(
+          id: 0,
+          code: effectiveBusCode,
+          plate: '',
+          model: 'Autobús Escolar',
+          capacity: 20,
+          seatsOccupied: busStudents.length,
+          status: 'En recorrido',
+          driverName: 'Conductor asignado',
+          ownerName: 'Operador SmartRoute',
+          simulatedGpsActive: true,
+          schoolName: student?.schoolName,
+          latitude: home.latitude,
+          longitude: home.longitude,
+        );
+
+    final optimized = await optimizer.buildOptimalRoute(
+      bus: routeBus,
+      students: busStudents,
+    );
+    if (!mounted) return;
+
+    final routePoints = optimized.polylinePoints.length >= 2
+        ? optimized.polylinePoints
+        : await osrm.getDrivingRoute([home, school]);
+    if (!mounted) return;
+
+    if (routePoints.length >= 2) {
+      double pathKm = 0.0;
+      const distCalc = Distance();
+      for (int i = 0; i < routePoints.length - 1; i++) {
+        pathKm += distCalc.as(
+          LengthUnit.Kilometer,
+          routePoints[i],
+          routePoints[i + 1],
+        );
+      }
+      setState(() {
+        _schoolBusPath = routePoints;
+        _routeSchools = optimized.orderedSchools;
+        if (pathKm > 0.05) {
+          _routeDistanceKm = pathKm;
+        }
+        currentPointIndex = currentPointIndex % _schoolBusPath.length;
+      });
+    }
+  }
+
+  Future<void> _subscribeToLiveBus({String? preferredBusCode}) async {
     try {
       final busService = context.read<BusService>();
-      final busCode = busService.normalizeBusCode(widget.routeCode);
+      final rawCode = (preferredBusCode != null &&
+              preferredBusCode.trim().isNotEmpty &&
+              preferredBusCode.trim().toUpperCase() != 'SIN ASIGNAR')
+          ? preferredBusCode
+          : widget.routeCode;
+      final busCode = busService.normalizeBusCode(rawCode);
       final effectiveCode = busCode.isNotEmpty ? busCode : 'BUS-01';
 
       final fetchedBus = await busService.getBusByCode(effectiveCode);
       if (mounted) {
         setState(() {
           _liveBus = fetchedBus;
+          if (fetchedBus != null) {
+            lastUpdate = 'Sincronizado (${fetchedBus.code})';
+          }
         });
       }
 
+      await _busSub?.cancel();
       _busSub = busService.streamBusByCode(effectiveCode).listen((bus) {
         if (bus != null && mounted) {
           setState(() {
             _liveBus = bus;
-            lastUpdate = "GPS en vivo (Satelital)";
+            lastUpdate = 'GPS en vivo (${bus.code})';
           });
         }
       });
@@ -115,9 +311,12 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
       debugPrint('Aviso suscribiendo a bus en vivo: $e');
     }
   }
+
   @override
   void dispose() {
     _busSub?.cancel();
+    _locationSub?.cancel();
+    _studentService?.unsubscribeChannel(_studentRealtimeChannel);
     loopTimer?.cancel();
     super.dispose();
   }
@@ -148,15 +347,19 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
   }
 
   void _syncData() async {
+    final busService = context.read<BusService>();
     setState(() => isUpdating = true);
     try {
-      final busService = context.read<BusService>();
-      final busCode = widget.routeCode.startsWith('BUS') ? widget.routeCode : 'BUS-01';
-      final bus = await busService.getBusByCode(busCode);
+      await _refreshStudentOnly();
+      if (!mounted) return;
+      final rawCode = _student?.busCode ??
+          (widget.routeCode.startsWith('BUS') ? widget.routeCode : 'BUS-01');
+      final busCode = busService.normalizeBusCode(rawCode);
+      final bus = await busService.getBusByCode(busCode.isNotEmpty ? busCode : 'BUS-01');
       if (bus != null && mounted) {
         setState(() {
           _liveBus = bus;
-          lastUpdate = "Actualizado ahora";
+          lastUpdate = 'Actualizado ahora';
         });
         if (bus.latitude != null && bus.longitude != null) {
           _mapController.move(LatLng(bus.latitude!, bus.longitude!), 15.5);
@@ -188,7 +391,9 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
   void _centerOnBus() {
     final LatLng busPos = (_liveBus?.latitude != null && _liveBus?.longitude != null)
         ? LatLng(_liveBus!.latitude!, _liveBus!.longitude!)
-        : schoolBusPath[currentPointIndex];
+        : (_schoolBusPath.isNotEmpty
+            ? _schoolBusPath[currentPointIndex % _schoolBusPath.length]
+            : _homePoint);
     _mapController.move(busPos, 16.2);
   }
 
@@ -355,134 +560,206 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
     );
   }
 
-  // Mapa Interactivo con Rutas en Vivo Conectadas (Casa de Estudiante -> Parada -> Escuela)
+  // Mapa Interactivo con la Ruta Completa del Autobús y Privacidad de Estudiantes:
+  // - Otras casas del bus: únicamente el icono de casa (sin nombres).
+  // - Casa de la sesión actual del Padre: icono de casa + nombre del estudiante.
   Widget _buildMapView(dynamic bus) {
-    final busPos = schoolBusPath[currentPointIndex];
+    final safePath = _schoolBusPath.length >= 2
+        ? _schoolBusPath
+        : <LatLng>[_homePoint, _schoolPoint];
+    final busPos = safePath[currentPointIndex % safePath.length];
+    final midRoutePoint = safePath[safePath.length ~/ 2];
     final isMobile = MediaQuery.sizeOf(context).width < 600;
+    final sessionName = context.read<SessionManager>().currentSession?.name.trim() ?? '';
+    final studentName = (_student?.name.trim().isNotEmpty ?? false)
+        ? _student!.name.trim()
+        : (sessionName.isNotEmpty ? sessionName : 'Mi Casa');
+    final schoolName = (_student?.schoolName.trim().isNotEmpty ?? false)
+        ? _student!.schoolName.trim()
+        : 'Colegio asignado';
+    final activeBusCode = _liveBus?.code ?? _student?.busCode ?? 'BUS-01';
+    final speedKmh = _liveBus?.currentSpeedKmH ?? 0;
 
-    return FlutterMap(
-      mapController: _mapController,
-      options: MapOptions(
-        initialCenter: const LatLng(8.5220, -80.3535), // Penonomé - Vía hacia Sonadora
-        initialZoom: _currentZoom,
-        minZoom: 11.0,
-        maxZoom: 18.5,
+    final schoolsToShow = _routeSchools.isNotEmpty
+        ? _routeSchools
+        : <({String name, LatLng point})>[(name: schoolName, point: _schoolPoint)];
+
+    return RepaintBoundary(
+      child: FlutterMap(
+        mapController: _mapController,
+        options: MapOptions(
+          initialCenter: LatLng(
+            (_homePoint.latitude + _schoolPoint.latitude) / 2.0,
+            (_homePoint.longitude + _schoolPoint.longitude) / 2.0,
+          ),
+          initialZoom: _currentZoom,
+          minZoom: 11.0,
+          maxZoom: 18.5,
+        ),
+        children: [
+          TileLayer(
+            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+            userAgentPackageName: 'com.smartroute.smartroute_flutter',
+          ),
+          // Polilínea completa de la ruta del autobús (todas las paradas + colegios)
+          PolylineLayer(
+            polylines: [
+              Polyline(
+                points: safePath,
+                color: SmartColors.deepBlue.withValues(alpha: 0.35),
+                strokeWidth: 9.0,
+              ),
+              Polyline(
+                points: safePath,
+                color: SmartColors.vibrantCyan,
+                strokeWidth: 5.5,
+              ),
+            ],
+          ),
+          MarkerLayer(
+            markers: [
+              // Otras casas de la ruta del bus: SOLO icono de casita (sin nombres por privacidad)
+              for (final housePoint in _otherBusHousePoints)
+                Marker(
+                  point: housePoint,
+                  width: 30,
+                  height: 30,
+                  child: _buildAnonymousHousePin(),
+                ),
+
+              // Casa del Padre de Familia de la sesión actual: icono + nombre visible
+              Marker(
+                point: _homePoint,
+                width: 150,
+                height: 58,
+                child: _buildCurrentSessionHomePin(studentName: studentName),
+              ),
+
+              // Colegio(s) cubiertos por la ruta completa del autobús
+              for (final sch in schoolsToShow)
+                Marker(
+                  point: sch.point,
+                  width: isMobile ? 32 : 155,
+                  height: isMobile ? 32 : 56,
+                  child: _buildLocationPin(
+                    title: sch.name.toUpperCase(),
+                    subtitle: 'Colegio destino',
+                    icon: Icons.school_rounded,
+                    pinColor: SmartColors.smartGreen,
+                    isMobile: isMobile,
+                  ),
+                ),
+
+              // Bus Colegial asignado (Moviéndose en vivo sobre la ruta completa)
+              Marker(
+                point: busPos,
+                width: 84,
+                height: 84,
+                child: _buildBusMarker(
+                  code: activeBusCode,
+                  label: speedKmh > 0 ? '$speedKmh km/h' : 'En ruta',
+                  isActive: true,
+                ),
+              ),
+
+              // Chip Flotante en Ruta mostrando unidad y distancia total del recorrido
+              Marker(
+                point: midRoutePoint,
+                width: 184,
+                height: 34,
+                child: _buildFloatingStatusChip(
+                  text: '$activeBusCode • ${_routeDistanceKm.toStringAsFixed(1)} km',
+                  icon: Icons.alt_route_rounded,
+                  bgColor: SmartColors.deepBlue,
+                ),
+              ),
+
+              // Marcadores de colegios de Penonomé si el usuario activa la capa de escuelas
+              if (_showSchools)
+                ...AppConstants.penonomeSchools.map((school) {
+                  final isSelected = _selectedSchool?.id == school.id;
+                  return Marker(
+                    point: LatLng(school.latitude, school.longitude),
+                    width: 140,
+                    height: 52,
+                    child: _buildSchoolRedPointMarker(school, isSelected: isSelected),
+                  );
+                }),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  /// Casita anónima para otras paradas del autobús: solo muestra el logo de casa (sin nombres).
+  Widget _buildAnonymousHousePin() {
+    return Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        color: SmartColors.deepBlue,
+        shape: BoxShape.circle,
+        border: Border.all(color: Colors.white, width: 2.0),
+        boxShadow: [
+          BoxShadow(
+            color: SmartColors.deepBlack.withValues(alpha: 0.25),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: const Icon(Icons.home_rounded, size: 15, color: Colors.white),
+    );
+  }
+
+  /// Pin de la casa del padre autenticado: siempre muestra su nombre y el icono de casita destacado.
+  Widget _buildCurrentSessionHomePin({required String studentName}) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.smartroute.smartroute_flutter',
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: SmartColors.deepBlack.withValues(alpha: 0.90),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: SmartColors.primaryCrimson, width: 1.2),
+            boxShadow: [
+              BoxShadow(
+                color: SmartColors.deepBlack.withValues(alpha: 0.28),
+                blurRadius: 5,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Text(
+            studentName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.plusJakartaSans(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+            ),
+          ),
         ),
-        // Polilíneas con halo neumórfico para ambas rutas conectadas
-        PolylineLayer(
-          polylines: [
-            // 1. Sombra de la Ruta del Estudiante (Casa -> Parada)
-            Polyline(
-              points: studentWalkPath,
-              color: SmartColors.primaryCrimson.withValues(alpha: 0.25),
-              strokeWidth: 8.0,
-            ),
-            // Línea de la Ruta del Estudiante (Casa -> Parada) en Carmesí Alerta / Acceso
-            Polyline(
-              points: studentWalkPath,
-              color: SmartColors.primaryCrimson,
-              strokeWidth: 4.8,
-            ),
-
-            // 2. Sombra de la Ruta del Bus Colegial (Parada -> Colegio)
-            Polyline(
-              points: schoolBusPath,
-              color: SmartColors.deepBlue.withValues(alpha: 0.35),
-              strokeWidth: 9.0,
-            ),
-            // Línea Troncal del Bus Colegial en Cian Eléctrico
-            Polyline(
-              points: schoolBusPath,
-              color: SmartColors.vibrantCyan,
-              strokeWidth: 5.5,
-            ),
-          ],
-        ),
-        MarkerLayer(
-          markers: [
-            // Marcador 1: Casa del Estudiante (Punto de Origen)
-            Marker(
-              point: studentWalkPath.first,
-              width: isMobile ? 30 : 130,
-              height: isMobile ? 30 : 56,
-              child: _buildLocationPin(
-                title: "CASA DE MATEO",
-                subtitle: "Salida 06:45 AM",
-                icon: Icons.home_rounded,
-                pinColor: SmartColors.primaryCrimson,
-                isMobile: isMobile,
+        const SizedBox(height: 3),
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: SmartColors.primaryCrimson,
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2.2),
+            boxShadow: [
+              BoxShadow(
+                color: SmartColors.primaryCrimson.withValues(alpha: 0.40),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
               ),
-            ),
-
-            // Marcador 2: Parada de Recogida (Punto de Conexión en Vía hacia Sonadora)
-            Marker(
-              point: studentWalkPath.last,
-              width: isMobile ? 30 : 140,
-              height: isMobile ? 30 : 56,
-              child: _buildLocationPin(
-                title: "PARADA ASIGNADA",
-                subtitle: "Vía Sonadora // 07:05 AM",
-                icon: Icons.directions_bus_rounded,
-                pinColor: SmartColors.deepBlue,
-                isMobile: isMobile,
-              ),
-            ),
-
-            // Marcador 3: Colegio San José (Destino Escolar)
-            Marker(
-              point: schoolBusPath.last,
-              width: isMobile ? 30 : 130,
-              height: isMobile ? 30 : 56,
-              child: _buildLocationPin(
-                title: "COLEGIO SAN JOSÉ",
-                subtitle: "Llegada 07:20 AM",
-                icon: Icons.school_rounded,
-                pinColor: SmartColors.smartGreen,
-                isMobile: isMobile,
-              ),
-            ),
-
-            // Marcador 4: Bus Colegial Activo (Moviéndose en vivo)
-            Marker(
-              point: busPos,
-              width: 84,
-              height: 84,
-              child: _buildBusMarker(
-                code: _liveBus?.code ?? bus?.code ?? "BUS-01",
-                label: _liveBus?.currentSpeedKmH != null ? "${_liveBus!.currentSpeedKmH} km/h" : "42 km/h",
-                isActive: true,
-              ),
-            ),
-
-            // Chip Flotante en Ruta sobre Vía hacia Sonadora
-            Marker(
-              point: schoolBusPath[2],
-              width: 154,
-              height: 34,
-              child: _buildFloatingStatusChip(
-                text: "Vía hacia Sonadora",
-                icon: Icons.alt_route_rounded,
-                bgColor: SmartColors.deepBlue,
-              ),
-            ),
-
-            // Marcadores de los 9 Colegios y Escuelas de Penonomé mapeados con Punto Rojo
-            if (_showSchools)
-              ...AppConstants.penonomeSchools.map((school) {
-                final isSelected = _selectedSchool?.id == school.id;
-                return Marker(
-                  point: LatLng(school.latitude, school.longitude),
-                  width: 140,
-                  height: 52,
-                  child: _buildSchoolRedPointMarker(school, isSelected: isSelected),
-                );
-              }),
-          ],
+            ],
+          ),
+          child: const Icon(Icons.home_rounded, size: 16, color: Colors.white),
         ),
       ],
     );
@@ -615,7 +892,7 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    '3 VEHÍCULOS ACTIVOS',
+                    '${_liveBus?.code ?? _student?.busCode ?? 'BUS-01'} • ${(_liveBus?.status ?? 'EN VIVO').toUpperCase()}',
                     style: GoogleFonts.jetBrainsMono(
                       fontSize: 10,
                       fontWeight: FontWeight.w700,
@@ -649,7 +926,7 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      bus?.driverName ?? 'Alex Williams',
+                      bus?.driverName ?? 'Conductor asignado',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -658,7 +935,7 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Ruta Norte • Colegio San José',
+                      '${_liveBus?.routeName ?? _student?.busCode ?? 'Ruta Escolar'} • ${_student?.schoolName ?? 'Colegio asignado'}',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
@@ -669,7 +946,7 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
                     Row(
                       children: [
                         Text(
-                          '37 548 km',
+                          '${_routeDistanceKm.toStringAsFixed(1)} km',
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
@@ -921,50 +1198,43 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: SmartColors.deepBlack,
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'BUS 01 // COLEGIAL',
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: SmartColors.ghostWhite,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: SmartColors.deepBlack,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '${_liveBus?.code ?? _student?.busCode ?? 'BUS-01'} // COLEGIAL',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: SmartColors.ghostWhite,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    'CONSUMO // 9.2 L/100KM',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w700,
-                      color: SmartColors.smartGray,
+                    const SizedBox(height: 3),
+                    Text(
+                      'TELEMETRÍA EN VIVO',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: SmartColors.smartGray,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Text(
-                    'TELEMETRÍA EN VIVO',
-                    style: GoogleFonts.jetBrainsMono(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.2,
-                      color: SmartColors.deepBlack,
-                    ),
-                  ),
-                ],
-              ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -1191,15 +1461,20 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'TRAYECTO DEL ESTUDIANTE',
-                      style: GoogleFonts.jetBrainsMono(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: SmartColors.deepBlue,
+                    Expanded(
+                      child: Text(
+                        'TRAYECTO DEL ESTUDIANTE',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.jetBrainsMono(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: SmartColors.deepBlue,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
@@ -1224,7 +1499,7 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Casa de Mateo ➔ Colegio San José',
+                        'Casa de ${_student?.name ?? 'Estudiante'} ➔ ${_student?.schoolName ?? 'Colegio asignado'}',
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w800,
@@ -1236,7 +1511,7 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '8 de 14 estudiantes a bordo • Llegada estimada: 07:20 AM',
+                  '${_liveBus?.seatsOccupied ?? 0} de ${_liveBus?.capacity ?? 16} cupos • ETA aprox. ${AppConstants.calculateEtaMinutes(distanceKm: _routeDistanceKm, speedKmH: _liveBus?.currentSpeedKmH ?? 30)} min',
                   style: GoogleFonts.plusJakartaSans(
                     fontSize: 11,
                     fontWeight: FontWeight.w500,
@@ -1379,10 +1654,10 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
           isLast: false,
         ),
         _buildTimelineItem(
-          time: '07:30',
-          title: 'Tu Parada: Residencial El Valle',
-          subtitle: 'Próxima detención programada',
-          badgeText: 'ETA 12 min',
+          time: 'Origen',
+          title: 'Tu Domicilio: ${(_student?.pickupAddress.trim().isNotEmpty ?? false) ? _student!.pickupAddress : 'Casa de ${_student?.name ?? 'Estudiante'}'}',
+          subtitle: 'Punto de recogida de ${_student?.name ?? 'tu hijo(a)'}',
+          badgeText: _student?.status.displayName ?? 'En espera',
           badgeColor: SmartColors.vibrantCyan,
           icon: Icons.radio_button_checked_rounded,
           isCurrent: true,
@@ -1390,9 +1665,9 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
           isLast: false,
         ),
         _buildTimelineItem(
-          time: '07:50',
-          title: 'Colegio San José (Destino)',
-          subtitle: 'Llegada programada a puerta escolar',
+          time: 'Destino',
+          title: '${_student?.schoolName ?? 'Colegio asignado'} (Destino)',
+          subtitle: 'Llegada programada a puerta escolar (${_routeDistanceKm.toStringAsFixed(1)} km)',
           badgeText: 'Final',
           badgeColor: SmartColors.deepBlue,
           icon: Icons.school_rounded,
@@ -1643,11 +1918,16 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
             ),
           ),
           const SizedBox(height: 12),
-          _buildDetailRow('Operador:', 'Transportes Escolar Unidos S.A.'),
-          _buildDetailRow('Póliza de seguro:', 'POL-9921-VIGENTE'),
-          _buildDetailRow('Capacidad:', '${bus?.capacity ?? 18} plazas escolares'),
-          _buildDetailRow('Teléfono chofer:', '+507 6890-1122'),
-          _buildDetailRow('Colegio destino:', 'Colegio San José - Campus Central'),
+          _buildDetailRow('Estudiante:', _student?.name ?? 'Sin asignar'),
+          _buildDetailRow(
+            'Domicilio:',
+            (_student?.pickupAddress.trim().isNotEmpty ?? false)
+                ? _student!.pickupAddress
+                : 'Sin configurar',
+          ),
+          _buildDetailRow('Unidad:', bus?.code ?? _student?.busCode ?? 'Sin asignar'),
+          _buildDetailRow('Capacidad:', '${bus?.capacity ?? 16} plazas escolares'),
+          _buildDetailRow('Colegio destino:', _student?.schoolName ?? 'Sin asignar'),
         ],
       ),
     );
@@ -1666,12 +1946,18 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
               color: SmartColors.smartGray,
             ),
           ),
-          Text(
-            value,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: SmartColors.deepBlack,
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: SmartColors.deepBlack,
+              ),
             ),
           ),
         ],
@@ -2042,15 +2328,20 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'COLEGIOS DE PENONOMÉ (9)',
-              style: GoogleFonts.jetBrainsMono(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.8,
-                color: SmartColors.smartGray,
+            Expanded(
+              child: Text(
+                'COLEGIOS DE PENONOMÉ (9)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.jetBrainsMono(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                  color: SmartColors.smartGray,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             GestureDetector(
               onTap: () => setState(() => _activeTab = 'Colegios'),
               child: Text(
@@ -2318,12 +2609,16 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
         children: [
           Icon(icon, size: 12, color: Colors.white),
           const SizedBox(width: 4),
-          Text(
-            text,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 10,
-              fontWeight: FontWeight.w800,
-              color: Colors.white,
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
             ),
           ),
         ],

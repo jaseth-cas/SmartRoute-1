@@ -8,8 +8,6 @@ import 'package:smartroute_flutter/modulos/autenticacion/vistas/permission_gate_
 import 'package:smartroute_flutter/modulos/autenticacion/vistas/register_screen.dart';
 import 'package:smartroute_flutter/modulos/autenticacion/vistas/role_home_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/student_home_screen.dart';
-import 'package:smartroute_flutter/modulos/padre/vistas/routes_screen.dart';
-import 'package:smartroute_flutter/modulos/padre/vistas/route_detail_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/stops_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/stop_detail_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/simulated_map_screen.dart';
@@ -18,6 +16,7 @@ import 'package:smartroute_flutter/modulos/padre/vistas/notifications_screen.dar
 import 'package:smartroute_flutter/modulos/padre/vistas/notification_settings_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/student_profile_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/edit_profile_screen.dart';
+import 'package:smartroute_flutter/modulos/padre/vistas/student_facial_biometrics_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/student_location_picker_screen.dart';
 import 'package:smartroute_flutter/modulos/conductor/vistas/driver_home_screen.dart';
 import 'package:smartroute_flutter/modulos/conductor/vistas/driver_demand_screen.dart';
@@ -123,20 +122,6 @@ class AppRouter {
           ),
         ),
         GoRoute(
-          path: '/routes',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: RoutesScreen(),
-          ),
-        ),
-        GoRoute(
-          path: '/route_detail/:routeCode',
-          pageBuilder: (context, state) => NoTransitionPage(
-            child: RouteDetailScreen(
-              routeCode: state.pathParameters['routeCode']!,
-            ),
-          ),
-        ),
-        GoRoute(
           path: '/stops/:routeCode',
           pageBuilder: (context, state) => NoTransitionPage(
             child: StopsScreen(
@@ -222,6 +207,15 @@ class AppRouter {
           },
         ),
         GoRoute(
+          path: '/student_facial_biometrics',
+          pageBuilder: (context, state) {
+            final student = state.extra as StudentPassengerMock?;
+            return NoTransitionPage(
+              child: StudentFacialBiometricsScreen(student: student),
+            );
+          },
+        ),
+        GoRoute(
           path: '/driver_welcome_splash',
           pageBuilder: (context, state) => const NoTransitionPage(
             child: DriverWelcomeSplashScreen(),
@@ -262,7 +256,10 @@ class AppRouter {
         ),
         GoRoute(
           path: '/facial_checkin',
-          builder: (context, state) => const FacialCheckinScreen(),
+          builder: (context, state) {
+            final studentId = state.extra is int ? state.extra as int : null;
+            return FacialCheckinScreen(studentId: studentId);
+          },
         ),
         GoRoute(
           path: '/owner_home',

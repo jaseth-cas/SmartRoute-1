@@ -24,6 +24,10 @@
     timestamp: 0
   };
 
+  let lastFaceBox = null;
+  let lastLandmarks = null;
+  let sampleCanvas = null;
+
   let smoothX = 0.5;
   let smoothY = 0.5;
   let smoothW = 0.44;
@@ -105,6 +109,9 @@
         const distFromCenter = Math.sqrt(Math.pow(noseNormX - 0.5, 2) + Math.pow(noseNormY - 0.5, 2));
         const isNoseAligned = distFromCenter <= 0.11;
 
+        lastFaceBox = { x1: x1, y1: y1, x2: x2, y2: y2, vW: vW, vH: vH, timestamp: Date.now() };
+        lastLandmarks = face.landmarks || null;
+
         // Suavizado cinemático
         smoothX = smoothX * 0.70 + cX * 0.30;
         smoothY = smoothY * 0.70 + cY * 0.30;
@@ -180,5 +187,79 @@
       faceHeight: 0.54,
       status: "CALIBRANDO_RED_NEURONAL"
     };
+  };
+
+  // Extrae un recorte compacto 16x16 en escala de grises y proporciones anatómicas del rostro actual
+  // para generar el descriptor biométrico determinístico en Dart sin almacenar fotos crudas.
+  window.__smartroute_capture_face_sample = function (videoElement) {
+    if (!videoElement || videoElement.readyState < 2 || videoElement.videoWidth === 0 || videoElement.videoHeight === 0) {
+      return null;
+    }
+
+    const vW = videoElement.videoWidth;
+    const vH = videoElement.videoHeight;
+    const gridSize = 16;
+
+    if (!sampleCanvas) {
+      sampleCanvas = document.createElement('canvas');
+      sampleCanvas.width = gridSize;
+      sampleCanvas.height = gridSize;
+    }
+
+    const ctx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+
+    const freshFace = lastFaceBox && (Date.now() - lastFaceBox.timestamp < 1500);
+    let sx, sy, sw, sh;
+    if (freshFace) {
+      sx = Math.max(0, lastFaceBox.x1);
+      sy = Math.max(0, lastFaceBox.y1);
+      sw = Math.max(16, Math.min(vW - sx, lastFaceBox.x2 - lastFaceBox.x1));
+      sh = Math.max(16, Math.min(vH - sy, lastFaceBox.y2 - lastFaceBox.y1));
+    } else {
+      // Fallback centrado si BlazeFace aún está terminando de inicializar
+      sw = Math.floor(vW * 0.44);
+      sh = Math.floor(vH * 0.58);
+      sx = Math.floor((vW - sw) / 2);
+      sy = Math.floor((vH - sh) / 2);
+    }
+
+    ctx.clearRect(0, 0, gridSize, gridSize);
+    ctx.drawImage(videoElement, sx, sy, sw, sh, 0, 0, gridSize, gridSize);
+    const imgData = ctx.getImageData(0, 0, gridSize, gridSize).data;
+
+    const luminance = [];
+    for (let i = 0; i < imgData.length; i += 4) {
+      const gray = (0.299 * imgData[i]) + (0.587 * imgData[i + 1]) + (0.114 * imgData[i + 2]);
+      luminance.push(Number(gray.toFixed(2)));
+    }
+
+    let eyeDistanceRatio = 0.36;
+    let eyeToNoseRatio = 0.28;
+    let noseToMouthRatio = 0.24;
+    if (freshFace && lastLandmarks && lastLandmarks.length >= 4 && sw > 0 && sh > 0) {
+      const rEye = lastLandmarks[0];
+      const lEye = lastLandmarks[1];
+      const nose = lastLandmarks[2];
+      const mouth = lastLandmarks[3];
+      const eyeDist = Math.hypot(lEye[0] - rEye[0], lEye[1] - rEye[1]);
+      const eyeMidY = (rEye[1] + lEye[1]) / 2.0;
+      eyeDistanceRatio = Math.min(0.85, Math.max(0.10, eyeDist / sw));
+      eyeToNoseRatio = Math.min(0.75, Math.max(0.05, Math.abs(nose[1] - eyeMidY) / sh));
+      noseToMouthRatio = Math.min(0.75, Math.max(0.05, Math.abs(mouth[1] - nose[1]) / sh));
+    }
+
+    return JSON.stringify({
+      gridWidth: gridSize,
+      gridHeight: gridSize,
+      luminance: luminance,
+      hasFace: freshFace ? true : lastAiResult.hasFace,
+      confidence: freshFace ? lastAiResult.confidence : 0.78,
+      aspectRatio: Number((sw / Math.max(1, sh)).toFixed(4)),
+      eyeDistanceRatio: Number(eyeDistanceRatio.toFixed(4)),
+      eyeToNoseRatio: Number(eyeToNoseRatio.toFixed(4)),
+      noseToMouthRatio: Number(noseToMouthRatio.toFixed(4)),
+      source: freshFace ? 'blazeface_canvas' : 'web_canvas_center'
+    });
   };
 })();

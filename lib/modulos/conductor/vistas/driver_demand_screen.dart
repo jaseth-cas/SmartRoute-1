@@ -6,15 +6,14 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
 import 'package:smartroute_flutter/nucleo/modelos/models.dart';
-import 'package:smartroute_flutter/nucleo/datos/mock_data.dart';
 import 'package:smartroute_flutter/nucleo/servicios/attendance_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/bus_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/student_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:smartroute_flutter/nucleo/tema/colors.dart';
 import 'package:smartroute_flutter/nucleo/widgets/driver_bottom_bar.dart';
+import 'package:smartroute_flutter/modulos/conductor/vistas/facial_checkin_screen.dart';
 import 'package:smartroute_flutter/nucleo/widgets/empty_state.dart';
-import 'package:smartroute_flutter/nucleo/widgets/facial_boarding_dialog.dart';
 import 'package:smartroute_flutter/nucleo/widgets/neumorphic_box.dart';
 import 'package:smartroute_flutter/nucleo/widgets/primary_button.dart';
 import 'package:smartroute_flutter/nucleo/widgets/responsive_layout.dart';
@@ -131,12 +130,15 @@ class _DriverDemandScreenState extends State<DriverDemandScreen> {
     }
   }
 
-  void _openFacialScanner([StudentPassengerMock? student]) {
-    FacialBoardingDialog.show(
-      context,
-      targetStudent: student,
-      onBoardingCompleted: () => _loadManifest(silent: true),
+  Future<void> _openFacialScanner([StudentPassengerMock? student]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => FacialCheckinScreen(studentId: student?.id),
+      ),
     );
+    if (mounted) {
+      await _loadManifest(silent: true);
+    }
   }
 
   Future<void> _manualCheckIn(StudentPassengerMock student) async {

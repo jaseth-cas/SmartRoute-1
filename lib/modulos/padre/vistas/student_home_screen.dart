@@ -302,7 +302,7 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                 ResponsiveTwoColumns(
                   breakpoint: 840,
                   spacing: 20,
-                  // Columna Izquierda: Biometría, Inasistencias y Finanzas
+                  // Columna Izquierda: Biometría e Inasistencias
                   left: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -433,174 +433,6 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                         isAbsent: isAbsent,
                         onToggle: () => _toggleAbsence(student),
                       ),
-                      const SizedBox(height: 16),
-
-                        // Distribución Fluida 2 Columnas (Tablet/Desktop) o 1 Columna (Móvil)
-                        ResponsiveTwoColumns(
-                          breakpoint: 840,
-                          spacing: 20,
-                          // Columna Izquierda: Biometría, Inasistencias y Finanzas
-                          left: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              // --- TARJETA DE SEGURIDAD Y ABORDAJE BIOMÉTRICO (AI BOARDING) ---
-                              NeumorphicBox(
-                                padding: const EdgeInsets.all(22),
-                                borderRadius: BorderRadius.circular(26),
-                                isDark: isOnboard,
-                                border: Border.all(
-                                  color: isAbsent
-                                      ? SmartColors.primaryCrimson.withValues(alpha: 0.3)
-                                      : (isOnboard ? SmartColors.vibrantCyan.withValues(alpha: 0.4) : SmartColors.vibrantCyan.withValues(alpha: 0.2)),
-                                  width: 1.5,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(10),
-                                          decoration: BoxDecoration(
-                                            color: isAbsent
-                                                ? SmartColors.primaryCrimson.withValues(alpha: 0.15)
-                                                : (isOnboard ? SmartColors.vibrantCyan : SmartColors.deepBlue.withValues(alpha: 0.1)),
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Icon(
-                                            isAbsent
-                                                ? Icons.person_off_rounded
-                                                : (isOnboard ? Icons.face_retouching_natural_rounded : Icons.directions_bus_rounded),
-                                            color: isAbsent
-                                                ? SmartColors.primaryCrimson
-                                                : (isOnboard ? SmartColors.deepBlack : SmartColors.deepBlue),
-                                            size: 22,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                isAbsent
-                                                    ? 'AUSENCIA CONFIRMADA'
-                                                    : (isOnboard ? 'ESTUDIANTE A BORDO' : 'EN ESPERA DE RECOGIDA'),
-                                                style: GoogleFonts.plusJakartaSans(
-                                                  fontWeight: FontWeight.w900,
-                                                  fontSize: 15.5,
-                                                  letterSpacing: 0.4,
-                                                  color: isOnboard ? SmartColors.ghostWhite : SmartColors.deepBlack,
-                                                ),
-                                              ),
-                                              const SizedBox(height: 2),
-                                              Text(
-                                                isAbsent
-                                                    ? 'El bus omitirá tu parada para optimizar la ruta'
-                                                    : (isOnboard
-                                                        ? 'Verificado por IA Facial a las ${student.lastBoardingTime ?? "07:14 AM"}'
-                                                        : 'El bus escolar se aproxima a tu domicilio'),
-                                                style: GoogleFonts.plusJakartaSans(
-                                                  fontSize: 12,
-                                                  color: isOnboard ? Colors.white70 : SmartColors.smartGray,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 16),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                      decoration: BoxDecoration(
-                                        color: isOnboard ? const Color(0xFF091622) : SmartColors.neuInset,
-                                        borderRadius: BorderRadius.circular(14),
-                                      ),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Row(
-                                            children: [
-                                              Icon(
-                                                Icons.verified_rounded,
-                                                color: isOnboard ? SmartColors.vibrantCyan : SmartColors.deepBlue,
-                                                size: 16,
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                isOnboard ? 'BIOMETRÍA FACIAL OK (99.8%)' : 'PROTOCOLO TRUST & SAFETY',
-                                                style: GoogleFonts.jetBrainsMono(
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: isOnboard ? SmartColors.vibrantCyan : SmartColors.deepBlue,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          GestureDetector(
-                                            onTap: () {
-                                              if (_bus != null) {
-                                                TrustSafetyDialog.show(
-                                                  context,
-                                                  bus: _bus!,
-                                                  isOwnerView: false,
-                                                );
-                                              }
-                                            },
-                                            child: Text(
-                                              student.busCode,
-                                              style: GoogleFonts.jetBrainsMono(
-                                                fontWeight: FontWeight.w900,
-                                                color: isOnboard ? SmartColors.ghostWhite : SmartColors.deepBlack,
-                                                fontSize: 12,
-                                                decoration: TextDecoration.underline,
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                  decoration: BoxDecoration(
-                                    color: SmartColors.deepBlack,
-                                    borderRadius: BorderRadius.circular(999),
-                                  ),
-                                  child: Text(
-                                    'AL DÍA',
-                                    style: GoogleFonts.jetBrainsMono(
-                                      color: SmartColors.vibrantCyan,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  'Cuota Octubre 2026:',
-                                  style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: SmartColors.smartGray),
-                                ),
-                                Text(
-                                  '\$${student.monthlyFee.toInt()}',
-                                  style: GoogleFonts.jetBrainsMono(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    color: SmartColors.deepBlack,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
 
@@ -615,9 +447,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                       ),
                       GestureDetector(
                         onTap: () {
-                          if (defaultRoute != null) {
-                            context.push('/route_detail/${defaultRoute.code}');
-                          }
+                          final busCode = student.busCode;
+                          final stopCode =
+                              defaultStop?.stopCode ?? 'EST-${student.id}';
+                          context.go('/map/$busCode/$stopCode');
                         },
                         child: _EtaProgressCard(
                           defaultRoute: defaultRoute,
@@ -698,7 +531,10 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                     ],
                   ),
                 ),
-              ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -726,23 +562,33 @@ class _EtaProgressCard extends StatefulWidget {
   State<_EtaProgressCard> createState() => _EtaProgressCardState();
 }
 
-class _EtaProgressCardState extends State<_EtaProgressCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _progressController;
-
+class _EtaProgressCardState extends State<_EtaProgressCard> {
   static const Duration _totalDuration = Duration(minutes: 10);
+  Timer? _tickTimer;
+  double _progress = 0.0;
 
   @override
   void initState() {
     super.initState();
-    _progressController = AnimationController(
-      vsync: this,
-      duration: _totalDuration,
-    );
-
     if (!widget.isAbsent) {
-      _progressController.forward();
+      _startProgressTimer();
     }
+  }
+
+  void _startProgressTimer() {
+    _tickTimer?.cancel();
+    // Actualiza cada 2 segundos en lugar de 60 FPS continuos para ahorrar CPU/GPU en Android
+    _tickTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      final next = (_progress + (2.0 / _totalDuration.inSeconds)).clamp(0.0, 1.0);
+      setState(() => _progress = next);
+      if (next >= 1.0) {
+        timer.cancel();
+      }
+    });
   }
 
   @override
@@ -750,44 +596,41 @@ class _EtaProgressCardState extends State<_EtaProgressCard>
     super.didUpdateWidget(oldWidget);
     if (widget.isAbsent != oldWidget.isAbsent) {
       if (widget.isAbsent) {
-        _progressController.stop();
-      } else {
-        _progressController.forward();
+        _tickTimer?.cancel();
+      } else if (_progress < 1.0) {
+        _startProgressTimer();
       }
     }
   }
 
   @override
   void dispose() {
-    _progressController.dispose();
+    _tickTimer?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _progressController,
-      builder: (context, _) {
-        final double progress = _progressController.value;
-        final bool isCompleted = progress >= 1.0;
+    final double progress = _progress;
+    final bool isCompleted = progress >= 1.0;
 
-        // Minutos restantes: inicia en 10 MIN y desciende progresivamente hasta 0 MIN
-        final int remainingSeconds = ((1.0 - progress) * _totalDuration.inSeconds).ceil();
-        final int remainingMinutes = (remainingSeconds / 60).ceil();
+    // Minutos restantes: inicia en 10 MIN y desciende progresivamente hasta 0 MIN
+    final int remainingSeconds = ((1.0 - progress) * _totalDuration.inSeconds).ceil();
+    final int remainingMinutes = (remainingSeconds / 60).ceil();
 
-        final String etaDisplay = widget.isAbsent
-            ? '--'
-            : (isCompleted ? '0' : '$remainingMinutes');
+    final String etaDisplay = widget.isAbsent
+        ? '--'
+        : (isCompleted ? '0' : '$remainingMinutes');
 
-        final String statusLabel = widget.isAbsent
-            ? 'OMITIDO'
-            : (isCompleted ? 'LLEGÓ' : 'EN CAMINO');
+    final String statusLabel = widget.isAbsent
+        ? 'OMITIDO'
+        : (isCompleted ? 'LLEGÓ' : 'EN CAMINO');
 
-        final Color statusColor = widget.isAbsent
-            ? SmartColors.primaryCrimson
-            : (isCompleted ? const Color(0xFF10B981) : const Color(0xFF0071E2));
+    final Color statusColor = widget.isAbsent
+        ? SmartColors.primaryCrimson
+        : (isCompleted ? const Color(0xFF10B981) : const Color(0xFF0071E2));
 
-        return NeumorphicBox(
+    return NeumorphicBox(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 22),
           borderRadius: BorderRadius.circular(28),
           child: Column(
@@ -1027,8 +870,6 @@ class _EtaProgressCardState extends State<_EtaProgressCard>
             ],
           ),
         );
-      },
-    );
   }
 }
 

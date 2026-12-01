@@ -62,9 +62,9 @@ class NeumorphicBox extends StatelessWidget {
       surfaceColor = color ?? SmartColors.deepBlack;
       shadows = [
         BoxShadow(
-          color: SmartColors.deepBlack.withValues(alpha: 0.25 * elevation),
-          offset: Offset(0, 4 * elevation),
-          blurRadius: 10 * elevation,
+          color: SmartColors.deepBlack.withValues(alpha: 0.22 * elevation),
+          offset: Offset(0, 3 * elevation),
+          blurRadius: 7 * elevation,
         ),
       ];
     } else if (isCyan) {
@@ -72,9 +72,9 @@ class NeumorphicBox extends StatelessWidget {
       surfaceColor = color ?? SmartColors.vibrantCyan;
       shadows = [
         BoxShadow(
-          color: SmartColors.vibrantCyan.withValues(alpha: 0.35 * elevation),
-          offset: Offset(0, 4 * elevation),
-          blurRadius: 12 * elevation,
+          color: SmartColors.vibrantCyan.withValues(alpha: 0.30 * elevation),
+          offset: Offset(0, 3 * elevation),
+          blurRadius: 8 * elevation,
         ),
       ];
     } else if (isCrimson) {
@@ -82,9 +82,9 @@ class NeumorphicBox extends StatelessWidget {
       surfaceColor = color ?? SmartColors.primaryCrimson;
       shadows = [
         BoxShadow(
-          color: SmartColors.primaryCrimson.withValues(alpha: 0.35 * elevation),
-          offset: Offset(0, 4 * elevation),
-          blurRadius: 12 * elevation,
+          color: SmartColors.primaryCrimson.withValues(alpha: 0.30 * elevation),
+          offset: Offset(0, 3 * elevation),
+          blurRadius: 8 * elevation,
         ),
       ];
     } else if (isInset) {
@@ -94,38 +94,36 @@ class NeumorphicBox extends StatelessWidget {
         BoxShadow(
           color: SmartColors.deepBlue.withValues(alpha: 0.04),
           offset: const Offset(1.5, 1.5),
-          blurRadius: 3,
+          blurRadius: 2.5,
         ),
         const BoxShadow(
           color: Colors.white,
           offset: Offset(-1.5, -1.5),
-          blurRadius: 3,
+          blurRadius: 2.5,
         ),
       ];
     } else {
-      // Neumorfismo clásico en relieve
+      // Neumorfismo clásico en relieve optimizado para GPU móvil
       surfaceColor = color ?? SmartColors.ghostWhite;
       shadows = [
         // Reflejo blanco superior izquierdo
         BoxShadow(
-          color: SmartColors.neuLightShadow.withValues(alpha: 0.95),
-          offset: Offset(-4 * elevation, -4 * elevation),
-          blurRadius: 9 * elevation,
-          spreadRadius: 1,
+          color: SmartColors.neuLightShadow.withValues(alpha: 0.90),
+          offset: Offset(-3 * elevation, -3 * elevation),
+          blurRadius: 6 * elevation,
+          spreadRadius: 0.5,
         ),
         // Sombra suave inferior derecha
         BoxShadow(
           color: SmartColors.deepBlue.withValues(alpha: 0.08 * elevation),
-          offset: Offset(4 * elevation, 5 * elevation),
-          blurRadius: 11 * elevation,
+          offset: Offset(3 * elevation, 4 * elevation),
+          blurRadius: 8 * elevation,
           spreadRadius: 0,
         ),
       ];
     }
 
-    Widget content = AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      curve: Curves.easeInOut,
+    Widget content = Container(
       width: width,
       height: height,
       margin: margin,

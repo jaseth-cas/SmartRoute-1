@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
@@ -7,6 +8,7 @@ import 'package:smartroute_flutter/nucleo/servicios/auth_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/bus_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/student_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/attendance_service.dart';
+import 'package:smartroute_flutter/nucleo/servicios/facial_biometric_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/incident_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/osrm_routing_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
@@ -34,6 +36,7 @@ void main() async {
         Provider(create: (_) => BusService()),
         Provider(create: (_) => StudentService()),
         Provider(create: (_) => AttendanceService()),
+        Provider(create: (_) => FacialBiometricService()),
         Provider(create: (_) => IncidentService()),
         Provider(create: (_) => OsrmRoutingService()),
       ],
@@ -43,21 +46,36 @@ void main() async {
 }
 
 /// Widget principal de la aplicación.
-class SmartRouteApp extends StatelessWidget {
+class SmartRouteApp extends StatefulWidget {
   const SmartRouteApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    // Lee el estado de la sesión actual
-    final sessionManager = context.read<SessionManager>();
-    // Configura el enrutador con las reglas de autenticación
-    final router = AppRouter.createRouter(sessionManager);
+  State<SmartRouteApp> createState() => _SmartRouteAppState();
+}
 
+class _SmartRouteAppState extends State<SmartRouteApp> {
+  late final GoRouter _router;
+
+  @override
+  void initState() {
+    super.initState();
+    final sessionManager = context.read<SessionManager>();
+    _router = AppRouter.createRouter(sessionManager);
+  }
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return MaterialApp.router(
       title: 'SmartRoute',
       // Aplica el tema claro global (definido en theme.dart)
       theme: SmartTheme.lightTheme,
-      routerConfig: router,
+      routerConfig: _router,
       // Oculta la etiqueta de "DEBUG" en la esquina superior derecha
       debugShowCheckedModeBanner: false,
     );

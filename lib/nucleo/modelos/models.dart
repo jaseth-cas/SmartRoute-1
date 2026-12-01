@@ -466,6 +466,10 @@ class StudentPassengerMock {
   final String? photoAsset;
   final double? pickupLatitude;
   final double? pickupLongitude;
+  final bool facialBiometricsActive;
+  final Map<String, dynamic>? facialDescriptor;
+  final DateTime? biometricsRegisteredAt;
+  final bool biometricsConsentGranted;
 
   StudentPassengerMock({
     required this.id,
@@ -486,7 +490,15 @@ class StudentPassengerMock {
     this.photoAsset,
     this.pickupLatitude,
     this.pickupLongitude,
+    this.facialBiometricsActive = false,
+    this.facialDescriptor,
+    this.biometricsRegisteredAt,
+    this.biometricsConsentGranted = false,
   });
+
+  /// Indica si el estudiante cuenta con una plantilla facial activa y persistida en Supabase.
+  bool get hasValidFacialBiometrics =>
+      facialBiometricsActive && facialDescriptor != null && facialDescriptor!.isNotEmpty;
 
   StudentPassengerMock copyWith({
     int? id,
@@ -507,6 +519,11 @@ class StudentPassengerMock {
     String? photoAsset,
     double? pickupLatitude,
     double? pickupLongitude,
+    bool? facialBiometricsActive,
+    Map<String, dynamic>? facialDescriptor,
+    DateTime? biometricsRegisteredAt,
+    bool? biometricsConsentGranted,
+    bool clearFacialBiometrics = false,
   }) {
     return StudentPassengerMock(
       id: id ?? this.id,
@@ -527,6 +544,18 @@ class StudentPassengerMock {
       photoAsset: photoAsset ?? this.photoAsset,
       pickupLatitude: pickupLatitude ?? this.pickupLatitude,
       pickupLongitude: pickupLongitude ?? this.pickupLongitude,
+      facialBiometricsActive: clearFacialBiometrics
+          ? false
+          : (facialBiometricsActive ?? this.facialBiometricsActive),
+      facialDescriptor: clearFacialBiometrics
+          ? null
+          : (facialDescriptor ?? this.facialDescriptor),
+      biometricsRegisteredAt: clearFacialBiometrics
+          ? null
+          : (biometricsRegisteredAt ?? this.biometricsRegisteredAt),
+      biometricsConsentGranted: clearFacialBiometrics
+          ? false
+          : (biometricsConsentGranted ?? this.biometricsConsentGranted),
     );
   }
 
@@ -559,6 +588,15 @@ class StudentPassengerMock {
 
     final rawLat = map['latitud_recogida'] ?? map['latitud'] ?? map['pickupLatitude'];
     final rawLng = map['longitud_recogida'] ?? map['longitud'] ?? map['pickupLongitude'];
+    final rawDescriptor = map['descriptor_facial'];
+    final parsedDescriptor = rawDescriptor is Map
+        ? Map<String, dynamic>.from(rawDescriptor)
+        : null;
+    final rawRegisteredAt = map['biometria_registrada_en']?.toString();
+    final parsedRegisteredAt =
+        rawRegisteredAt != null && rawRegisteredAt.isNotEmpty
+            ? DateTime.tryParse(rawRegisteredAt)
+            : null;
 
     return StudentPassengerMock(
       id: map['id'] is int ? map['id'] : int.tryParse(map['id']?.toString() ?? '0') ?? 0,
@@ -581,6 +619,10 @@ class StudentPassengerMock {
       photoAsset: map['photoAsset'],
       pickupLatitude: rawLat != null ? double.tryParse(rawLat.toString()) : null,
       pickupLongitude: rawLng != null ? double.tryParse(rawLng.toString()) : null,
+      facialBiometricsActive: map['biometria_facial_activa'] == true,
+      facialDescriptor: parsedDescriptor,
+      biometricsRegisteredAt: parsedRegisteredAt,
+      biometricsConsentGranted: map['biometria_consentimiento_tutor'] == true,
     );
   }
 
@@ -598,6 +640,11 @@ class StudentPassengerMock {
       'estado_pago': paymentStatus,
       if (pickupLatitude != null) 'latitud_recogida': pickupLatitude,
       if (pickupLongitude != null) 'longitud_recogida': pickupLongitude,
+      'biometria_facial_activa': facialBiometricsActive,
+      if (facialDescriptor != null) 'descriptor_facial': facialDescriptor,
+      if (biometricsRegisteredAt != null)
+        'biometria_registrada_en': biometricsRegisteredAt!.toUtc().toIso8601String(),
+      'biometria_consentimiento_tutor': biometricsConsentGranted,
     };
   }
 }

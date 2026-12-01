@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/edit_profile_screen.dart';
+import 'package:smartroute_flutter/modulos/padre/vistas/simulated_map_screen.dart';
 import 'package:smartroute_flutter/modulos/padre/vistas/student_location_picker_screen.dart';
 import 'package:smartroute_flutter/nucleo/modelos/models.dart';
 import 'package:smartroute_flutter/nucleo/servicios/auth_service.dart';
@@ -21,6 +22,7 @@ import 'package:smartroute_flutter/nucleo/servicios/osrm_routing_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/student_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
 import 'package:smartroute_flutter/nucleo/widgets/school_selector_field.dart';
+import 'package:smartroute_flutter/nucleo/widgets/student_bottom_bar.dart';
 
 http.Response _jsonResp(http.Request req, Object? data, {int status = 200}) {
   return http.Response(
@@ -475,5 +477,175 @@ void main() {
       expect(selected, 'Escuela Nueva');
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets(
+      'StudentBottomBar oculta Rutas y SimulatedMapScreen muestra ruta completa del bus con casitas anónimas',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        final mockHttp = MockClient((req) async {
+          if (req.url.path == '/rest/v1/autobuses') {
+            return _jsonResp(req, [
+              {
+                'id': 1,
+                'codigo': 'BUS-01',
+                'placa': 'TBX-492',
+                'modelo': 'Toyota Coaster',
+                'capacidad': 16,
+                'asientos_ocupados': 3,
+                'estado': 'En recorrido',
+                'conductor_id': 'b0000000-0000-0000-0000-000000000002',
+                'colegio_asignado': 'Colegio Ángel María Herrera',
+                'latitud': 8.5186,
+                'longitud': -80.3572,
+                'velocidad_kmh': 32,
+              },
+            ]);
+          }
+          if (req.url.path == '/rest/v1/perfiles') {
+            return _jsonResp(req, [
+              {'id': 'b0000000-0000-0000-0000-000000000002', 'nombre': 'Carlos Conductor'},
+            ]);
+          }
+          if (req.url.path == '/rest/v1/estudiantes_pasajeros') {
+            final allRows = [
+              {
+                'id': 1,
+                'nombre': 'Mateo Gómez',
+                'padre_nombre': 'Carlos Gómez',
+                'padre_telefono': '+507 6300-4567',
+                'padre_id': 'c0000000-0000-0000-0000-000000000003',
+                'colegio': 'Colegio Ángel María Herrera',
+                'direccion_recogida': 'Vía Sonadora Norte',
+                'autobus_codigo': 'BUS-01',
+                'orden': 1,
+                'cuota_mensual': 65.0,
+                'estado_pago': 'Al día',
+                'latitud_recogida': 8.5220,
+                'longitud_recogida': -80.3590,
+              },
+              {
+                'id': 2,
+                'nombre': 'Sofía Ramírez',
+                'padre_nombre': 'Elena Ramírez',
+                'padre_telefono': '+507 6310-9876',
+                'padre_id': 'c0000000-0000-0000-0000-000000000004',
+                'colegio': 'Colegio Ángel María Herrera',
+                'direccion_recogida': 'Miraflores',
+                'autobus_codigo': 'BUS-01',
+                'orden': 2,
+                'cuota_mensual': 65.0,
+                'estado_pago': 'Al día',
+                'latitud_recogida': 8.5250,
+                'longitud_recogida': -80.3555,
+              },
+              {
+                'id': 3,
+                'nombre': 'Lucas Vega',
+                'padre_nombre': 'Ana Vega',
+                'padre_telefono': '+507 6320-1122',
+                'padre_id': 'c0000000-0000-0000-0000-000000000005',
+                'colegio': 'Colegio Ángel María Herrera',
+                'direccion_recogida': 'Las Lomas',
+                'autobus_codigo': 'BUS-01',
+                'orden': 3,
+                'cuota_mensual': 65.0,
+                'estado_pago': 'Al día',
+                'latitud_recogida': 8.5160,
+                'longitud_recogida': -80.3610,
+              },
+            ];
+            if (req.url.queryParameters['padre_id'] ==
+                'eq.c0000000-0000-0000-0000-000000000003') {
+              return _jsonResp(req, [allRows.first]);
+            }
+            return _jsonResp(req, allRows);
+          }
+          return _jsonResp(req, []);
+        });
+
+        final supabase = SupabaseClient(
+          SupabaseConfig.supabaseUrl,
+          SupabaseConfig.anonKey,
+          authOptions: const AuthClientOptions(autoRefreshToken: false),
+          httpClient: mockHttp,
+        );
+        final osrmOffline = OsrmRoutingService(
+          httpClient: MockClient((_) async => throw const SocketException('OSRM offline')),
+        );
+
+        final router = GoRouter(
+          initialLocation: '/map',
+          routes: [
+            GoRoute(
+              path: '/map',
+              builder: (_, _) => const SimulatedMapScreen(
+                routeCode: 'BUS-01',
+                stopCode: 'S-01',
+              ),
+            ),
+            GoRoute(
+              path: '/student_home',
+              builder: (_, _) => const Scaffold(body: Text('INICIO PADRE')),
+            ),
+          ],
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: [
+              ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.student)),
+              Provider<BusService>(create: (_) => _NoRealtimeBusService(supabaseClient: supabase)),
+              Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
+              Provider<OsrmRoutingService>.value(value: osrmOffline),
+            ],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+
+        for (int i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 120));
+        }
+
+        // Barra inferior del Padre sin pestaña de Rutas
+        expect(find.byType(StudentBottomBar), findsOneWidget);
+        expect(find.text('Rutas'), findsNothing);
+        expect(find.text('Inicio'), findsOneWidget);
+        expect(find.text('En Vivo'), findsOneWidget);
+        expect(find.text('ETA'), findsOneWidget);
+        expect(find.text('Alertas'), findsOneWidget);
+
+        // Privacidad en el mapa: muestra nombre SOLO del estudiante de la sesión actual
+        expect(find.text('Mateo Gómez'), findsOneWidget);
+        expect(find.text('Sofía Ramírez'), findsNothing);
+        expect(find.text('Lucas Vega'), findsNothing);
+        // Debe mostrar las 3 casitas en la ruta del bus (1 propia + 2 anónimas)
+        expect(find.byIcon(Icons.home_rounded), findsAtLeastNWidgets(3));
+
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
   });
+}
+
+class _NoRealtimeBusService extends BusService {
+  _NoRealtimeBusService({required super.supabaseClient});
+
+  @override
+  Stream<BusMock?> streamBusByCode(String code) => const Stream<BusMock?>.empty();
+}
+
+class _NoRealtimeStudentService extends StudentService {
+  _NoRealtimeStudentService({required super.supabaseClient});
+
+  @override
+  RealtimeChannel? subscribeToStudentChanges({
+    required String channelName,
+    required void Function() onChanged,
+  }) => null;
+
+  @override
+  Future<void> unsubscribeChannel(RealtimeChannel? channel) async {}
 }

@@ -531,5 +531,84 @@ void main() {
       expect(find.text('Mateo'), findsNothing);
       expect(find.text('Lucía'), findsNothing);
     });
+
+    testWidgets('OwnerMapScreen renderiza EN RECORRIDO y telemetría sin overflow en 360px', (tester) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final mockHttp = MockClient((req) async {
+        if (req.url.path == '/rest/v1/autobuses') {
+          return _jsonResp(req, [
+            {
+              'id': 1,
+              'codigo': 'BUS-01',
+              'placa': 'TBX-492',
+              'modelo': 'Toyota Coaster Escolar',
+              'capacidad': 16,
+              'asientos_ocupados': 12,
+              'estado': 'En recorrido',
+              'dueno_id': 'a0000000-0000-0000-0000-000000000001',
+              'conductor_id': 'b0000000-0000-0000-0000-000000000002',
+              'colegio_asignado': 'Colegio Ángel María Herrera',
+              'latitud': 8.5186,
+              'longitud': -80.3572,
+              'velocidad_kmh': 36,
+              'is_verified': true,
+            },
+            {
+              'id': 2,
+              'codigo': 'BUS-02',
+              'placa': 'SKL-810',
+              'modelo': 'Nissan Civilian',
+              'capacidad': 20,
+              'asientos_ocupados': 8,
+              'estado': 'Disponible',
+              'dueno_id': 'a0000000-0000-0000-0000-000000000001',
+              'conductor_id': 'b0000000-0000-0000-0000-000000000005',
+              'colegio_asignado': 'Colegio San Agustín',
+              'latitud': 8.5240,
+              'longitud': -80.3540,
+              'velocidad_kmh': 0,
+              'is_verified': true,
+            },
+          ]);
+        }
+        if (req.url.path == '/rest/v1/perfiles') {
+          return _jsonResp(req, [
+            {'id': 'b0000000-0000-0000-0000-000000000002', 'nombre': 'Carlos Rodríguez'},
+            {'id': 'b0000000-0000-0000-0000-000000000005', 'nombre': 'Luis Pérez'},
+          ]);
+        }
+        return _jsonResp(req, []);
+      });
+
+      final supabase = SupabaseClient(
+        SupabaseConfig.supabaseUrl,
+        SupabaseConfig.anonKey,
+        authOptions: const AuthClientOptions(autoRefreshToken: false),
+        httpClient: mockHttp,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.owner)),
+            Provider<BusService>(create: (_) => _NoRealtimeBusService(supabaseClient: supabase)),
+            Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
+            Provider<AttendanceService>(create: (_) => _NoRealtimeAttendanceService(supabaseClient: supabase)),
+          ],
+          child: const MaterialApp(home: OwnerMapScreen()),
+        ),
+      );
+
+      for (int i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      expect(find.text('2 UNIDADES VISIBLES'), findsOneWidget);
+      expect(find.text('EN RECORRIDO'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

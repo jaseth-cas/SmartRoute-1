@@ -22,7 +22,6 @@ class StudentBottomBar extends StatefulWidget {
 class _StudentBottomBarState extends State<StudentBottomBar> {
   final List<Map<String, dynamic>> _items = const [
     {'route': '/student_home', 'icon': Icons.home_rounded, 'label': 'Inicio'},
-    {'route': '/routes', 'icon': Icons.alt_route_rounded, 'label': 'Rutas'},
     {'route': '/map', 'icon': Icons.explore_rounded, 'label': 'En Vivo'},
     {'route': '/eta', 'icon': Icons.timer_outlined, 'label': 'ETA'},
     {'route': '/notifications', 'icon': Icons.notifications_none_rounded, 'label': 'Alertas'},
@@ -35,12 +34,14 @@ class _StudentBottomBarState extends State<StudentBottomBar> {
   @override
   void initState() {
     super.initState();
-    final targetIndex = _resolveIndex(widget.currentRoute);
+    final maxIdx = _items.length - 1;
+    final targetIndex = _resolveIndex(widget.currentRoute).clamp(0, maxIdx);
+    final safeGlobalCurrent = _globalCurrentIndex.clamp(0, maxIdx);
 
     // Si venimos de un clic en otra pestaña de la barra, iniciamos la pastilla
     // en la posición previa y la deslizamos de inmediato al destino.
-    if (_globalFromIndex != null && _globalFromIndex != targetIndex) {
-      _selectedIndex = _globalFromIndex!;
+    if (_globalFromIndex != null && _globalFromIndex! <= maxIdx && _globalFromIndex != targetIndex) {
+      _selectedIndex = _globalFromIndex!.clamp(0, maxIdx);
       _globalFromIndex = null;
       _globalCurrentIndex = targetIndex;
 
@@ -51,8 +52,8 @@ class _StudentBottomBarState extends State<StudentBottomBar> {
           });
         }
       });
-    } else if (_globalCurrentIndex != targetIndex) {
-      _selectedIndex = _globalCurrentIndex;
+    } else if (safeGlobalCurrent != targetIndex) {
+      _selectedIndex = safeGlobalCurrent;
       _globalCurrentIndex = targetIndex;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -83,10 +84,9 @@ class _StudentBottomBarState extends State<StudentBottomBar> {
   }
 
   int _resolveIndex(String route) {
-    if (route.startsWith('/stops') || route.startsWith('/routes')) return 1;
-    if (route.startsWith('/map')) return 2;
-    if (route.startsWith('/eta')) return 3;
-    if (route.startsWith('/notifications')) return 4;
+    if (route.startsWith('/map') || route.startsWith('/stops')) return 1;
+    if (route.startsWith('/eta')) return 2;
+    if (route.startsWith('/notifications')) return 3;
     return 0;
   }
 

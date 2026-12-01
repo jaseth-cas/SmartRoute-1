@@ -127,7 +127,7 @@ class _EtaScreenState extends State<EtaScreen> {
                   if (context.canPop()) {
                     context.pop();
                   } else {
-                    context.go('/routes');
+                    context.go('/student_home');
                   }
                 },
               ),

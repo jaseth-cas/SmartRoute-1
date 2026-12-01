@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Configuración centralizada del cliente Supabase para SmartRoute.
@@ -30,12 +29,12 @@ class SupabaseConfig {
       return isReachable;
     }
     try {
-      final res = await client
+      await client
           .from('autobuses')
           .select('id')
           .limit(1)
           .timeout(const Duration(milliseconds: 900));
-      isReachable = (res != null);
+      isReachable = true;
     } catch (_) {
       isReachable = false;
     }
