@@ -1,0 +1,940 @@
+{
+  "info": {
+    "_postman_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
+    "name": "SmartRoute - Fase 2: Pruebas API + PostgreSQL (Caja Blanca e Integración)",
+    "description": "Colección oficial de pruebas de Fase 2 (Ingeniería de Software III - UTP) para la API REST y Auth de SmartRoute sobre Supabase/PostgreSQL local (http://127.0.0.1:54321). Cubre autenticación JWT, CRUD de autobuses, estudiantes, biometría facial 36-D, asistencia diaria, incidentes, notificaciones, validaciones de integridad (CHECK/UNIQUE/RLS) y códigos HTTP 200, 201, 204, 400, 401, 404 y 409.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Autenticación JWT (GoTrue /auth/v1)",
+      "item": [
+        {
+          "name": "1.1 Login Dueño de Flota (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Retorna access_token JWT y usuario dueño válido', function () {",
+                  "    pm.expect(body.access_token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.user.email).to.eql(pm.environment.get('owner_email'));",
+                  "});",
+                  "pm.environment.set('owner_token', body.access_token);",
+                  "pm.environment.set('owner_id', body.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/v1/token?grant_type=password",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "v1", "token"],
+              "query": [{ "key": "grant_type", "value": "password" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.2 Login Conductor BUS-01 (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Retorna access_token JWT del conductor', function () {",
+                  "    pm.expect(body.access_token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.user.email).to.eql(pm.environment.get('driver_email'));",
+                  "});",
+                  "pm.environment.set('driver_token', body.access_token);",
+                  "pm.environment.set('driver_id', body.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{driver_email}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/v1/token?grant_type=password",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "v1", "token"],
+              "query": [{ "key": "grant_type", "value": "password" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.3 Login Padre de Familia (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "const body = pm.response.json();",
+                  "pm.test('Retorna access_token JWT del padre', function () {",
+                  "    pm.expect(body.access_token).to.be.a('string').and.not.empty;",
+                  "    pm.expect(body.user.email).to.eql(pm.environment.get('parent_email'));",
+                  "});",
+                  "pm.environment.set('parent_token', body.access_token);",
+                  "pm.environment.set('parent_id', body.user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{parent_email}}\",\n  \"password\": \"{{demo_password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/v1/token?grant_type=password",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "v1", "token"],
+              "query": [{ "key": "grant_type", "value": "password" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.4 Login con Contraseña Incorrecta (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechaza credenciales inválidas con HTTP 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Respuesta JSON contiene descripción de error', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.be.an('object');",
+                  "    pm.expect(body.error_code || body.error || body.msg).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"ClaveIncorrecta999!\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/auth/v1/token?grant_type=password",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "v1", "token"],
+              "query": [{ "key": "grant_type", "value": "password" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "1.5 Acceso con Token Inválido (401/403 Unauthorized)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bloquea token JWT inválido con HTTP 401 o 403', function () {",
+                  "    pm.expect([401, 403]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer token_falso_invalido_123", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/auth/v1/user",
+              "host": ["{{base_url}}"],
+              "path": ["auth", "v1", "user"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Autobuses - CRUD y Validaciones (/rest/v1/autobuses)",
+      "item": [
+        {
+          "name": "2.1 Consultar Todos los Autobuses (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna lista de autobuses desde PostgreSQL', function () {",
+                  "    const list = pm.response.json();",
+                  "    pm.expect(list).to.be.an('array').and.not.empty;",
+                  "    pm.expect(list[0]).to.have.property('codigo');",
+                  "    pm.expect(list[0]).to.have.property('placa');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses?select=*&order=id.asc",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses"],
+              "query": [
+                { "key": "select", "value": "*" },
+                { "key": "order", "value": "id.asc" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2.2 Crear Autobús de Prueba BUS-PM99 (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP es 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('El autobús creado persiste y retorna el registro JSON', function () {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an('array').with.lengthOf(1);",
+                  "    pm.expect(rows[0].codigo).to.eql(pm.environment.get('test_bus_code'));",
+                  "    pm.expect(rows[0].placa).to.eql(pm.environment.get('test_bus_plate'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "Prefer", "value": "return=representation", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{test_bus_code}}\",\n  \"placa\": \"{{test_bus_plate}}\",\n  \"modelo\": \"Mercedes-Benz Sprinter Postman\",\n  \"capacidad\": 18,\n  \"asientos_ocupados\": 0,\n  \"estado\": \"Disponible\",\n  \"dueno_id\": \"{{owner_id}}\",\n  \"conductor_id\": \"{{driver_id}}\",\n  \"colegio_asignado\": \"Colegio Ángel María Herrera\",\n  \"nombre_ruta\": \"Ruta Prueba Fase 2\",\n  \"latitud_actual\": 8.5186,\n  \"longitud_actual\": -80.3572,\n  \"is_verified\": true\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2.3 Error por Código/Placa Duplicado (409 Conflict)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechaza duplicado UNIQUE con HTTP 409 Conflict', function () {",
+                  "    pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Error PostgreSQL 23505 (unique_violation)', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql('23505');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"{{test_bus_code}}\",\n  \"placa\": \"{{test_bus_plate}}\",\n  \"modelo\": \"Duplicado\",\n  \"capacidad\": 15,\n  \"dueno_id\": \"{{owner_id}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2.4 Actualizar Autobús de Prueba (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status HTTP es 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Actualiza capacidad y estado en PostgreSQL', function () {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows[0].capacidad).to.eql(22);",
+                  "    pm.expect(rows[0].estado).to.eql('En recorrido');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "Prefer", "value": "return=representation", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"capacidad\": 22,\n  \"estado\": \"En recorrido\",\n  \"velocidad_kmh\": 35\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses?codigo=eq.{{test_bus_code}}",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses"],
+              "query": [{ "key": "codigo", "value": "eq.{{test_bus_code}}" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2.5 Error de Validación - Tipo de Dato Inválido (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechaza payload mal formado con HTTP 400 Bad Request', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Retorna código de error PostgreSQL 22P02', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql('22P02');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codigo\": \"BUS-ERR\",\n  \"placa\": \"ERR-001\",\n  \"modelo\": \"Bus Inválido\",\n  \"capacidad\": \"no_es_un_numero\",\n  \"dueno_id\": \"{{owner_id}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2.6 Consultar Autobús Inexistente (200 [] Controlado)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Consulta controlada retorna HTTP 200 con arreglo vacío', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an('array').that.is.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses?codigo=eq.BUS-INEXISTENTE-999",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses"],
+              "query": [{ "key": "codigo", "value": "eq.BUS-INEXISTENTE-999" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2.7 Recurso / Endpoint Inexistente (404 Not Found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Recurso inexistente retorna HTTP 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses_inexistente",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses_inexistente"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Estudiantes y Biometría Facial (/rest/v1/estudiantes_pasajeros)",
+      "item": [
+        {
+          "name": "3.1 Consultar Pasajeros de BUS-01 como Conductor (200 OK - RLS)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Conductor autorizado recibe HTTP 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Solo retorna estudiantes de BUS-01', function () {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows).to.be.an('array').and.not.empty;",
+                  "    rows.forEach(r => pm.expect(r.autobus_codigo).to.eql('BUS-01'));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{driver_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/estudiantes_pasajeros?autobus_codigo=eq.BUS-01&select=id,nombre,autobus_codigo,colegio,biometria_facial_activa",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "estudiantes_pasajeros"],
+              "query": [
+                { "key": "autobus_codigo", "value": "eq.BUS-01" },
+                { "key": "select", "value": "id,nombre,autobus_codigo,colegio,biometria_facial_activa" }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3.2 Registrar Estudiante de Prueba con GPS (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estudiante registrado con HTTP 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const rows = pm.response.json();",
+                  "pm.test('Persiste coordenadas de Penonomé y bus asignado', function () {",
+                  "    pm.expect(rows).to.be.an('array').with.lengthOf(1);",
+                  "    pm.expect(rows[0].autobus_codigo).to.eql(pm.environment.get('test_bus_code'));",
+                  "    pm.expect(rows[0].latitud_recogida).to.be.closeTo(8.519, 0.01);",
+                  "});",
+                  "pm.environment.set('created_student_id', String(rows[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "Prefer", "value": "return=representation", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nombre\": \"Estudiante Prueba Postman\",\n  \"padre_nombre\": \"Carlos Gómez\",\n  \"padre_telefono\": \"+507 6300-4567\",\n  \"padre_id\": \"{{parent_id}}\",\n  \"colegio\": \"Colegio Ángel María Herrera\",\n  \"direccion_recogida\": \"Avenida Central Penonomé (Prueba Fase 2)\",\n  \"autobus_codigo\": \"{{test_bus_code}}\",\n  \"orden\": 1,\n  \"latitud_recogida\": 8.5192,\n  \"longitud_recogida\": -80.3568\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/estudiantes_pasajeros",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "estudiantes_pasajeros"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3.3 Integridad BD: Biometría SIN Consentimiento Tutor (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Bloquea activar biometría sin consentimiento con HTTP 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Dispara constraint CHECK 23514 chk_estudiantes_biometria_consistencia', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql('23514');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{parent_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"biometria_facial_activa\": true,\n  \"biometria_consentimiento_tutor\": false,\n  \"descriptor_facial\": null\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/estudiantes_pasajeros?id=eq.{{created_student_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "estudiantes_pasajeros"],
+              "query": [{ "key": "id", "value": "eq.{{created_student_id}}" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3.4 Registrar Descriptor Facial 36-D con Consentimiento (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Guarda descriptor biométrico JSONB con HTTP 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Confirma biometria_facial_activa y consentimiento en BD', function () {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows[0].biometria_facial_activa).to.eql(true);",
+                  "    pm.expect(rows[0].biometria_consentimiento_tutor).to.eql(true);",
+                  "    pm.expect(rows[0].descriptor_facial.dimensions).to.eql(36);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{parent_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "Prefer", "value": "return=representation", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"biometria_facial_activa\": true,\n  \"biometria_consentimiento_tutor\": true,\n  \"biometria_registrada_en\": \"2026-12-01T17:20:00Z\",\n  \"descriptor_facial\": {\n    \"version\": 1,\n    \"dimensions\": 36,\n    \"vector\": [0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16, 0.16],\n    \"hash\": \"postman_fase2_sha256_demo_signature_0000000000000000000000000001\",\n    \"quality\": 0.94,\n    \"brightness\": 140.5,\n    \"contrast\": 38.2,\n    \"source\": \"postman_integration_test\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/estudiantes_pasajeros?id=eq.{{created_student_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "estudiantes_pasajeros"],
+              "query": [{ "key": "id", "value": "eq.{{created_student_id}}" }]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Asistencia, Incidentes y Notificaciones",
+      "item": [
+        {
+          "name": "4.1 Registrar Check-in Biométrico en Asistencia Diaria (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Check-in biométrico guardado con HTTP 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Persiste método biometrico_facial y similitud >= 0.78', function () {",
+                  "    const rows = pm.response.json();",
+                  "    pm.expect(rows[0].estado).to.eql('onboard');",
+                  "    pm.expect(rows[0].metodo_abordaje).to.eql('biometrico_facial');",
+                  "    pm.expect(rows[0].similitud_biometrica).to.be.at.least(0.78);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{driver_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "Prefer", "value": "return=representation,resolution=merge-duplicates", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estudiante_id\": {{created_student_id}},\n  \"jornada\": \"manana\",\n  \"estado\": \"onboard\",\n  \"hora_abordaje\": \"07:25:00\",\n  \"metodo_abordaje\": \"biometrico_facial\",\n  \"similitud_biometrica\": 0.91\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/asistencia_diaria",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "asistencia_diaria"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4.2 Error CHECK Similitud Fuera de Rango > 1.0 (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechaza similitud biométrica > 1.0 con HTTP 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Dispara constraint CHECK 23514 chk_asistencia_similitud_rango', function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.code).to.eql('23514');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{driver_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"estudiante_id\": {{created_student_id}},\n  \"jornada\": \"tarde\",\n  \"estado\": \"onboard\",\n  \"metodo_abordaje\": \"biometrico_facial\",\n  \"similitud_biometrica\": 1.85\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/asistencia_diaria",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "asistencia_diaria"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4.3 Reportar Incidente en Ruta (201 Created)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Incidente creado con HTTP 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "const rows = pm.response.json();",
+                  "pm.test('Persiste tipo y autobús en incidentes_ruta', function () {",
+                  "    pm.expect(rows[0].tipo).to.eql('Tráfico');",
+                  "    pm.expect(rows[0].autobus_codigo).to.eql(pm.environment.get('test_bus_code'));",
+                  "});",
+                  "pm.environment.set('created_incident_id', String(rows[0].id));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{driver_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" },
+              { "key": "Prefer", "value": "return=representation", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"autobus_codigo\": \"{{test_bus_code}}\",\n  \"conductor_id\": \"{{driver_id}}\",\n  \"tipo\": \"Tráfico\",\n  \"titulo\": \"Congestión Vía Interamericana (Prueba Fase 2)\",\n  \"descripcion\": \"Retraso estimado de 6 minutos por mantenimiento vial.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/incidentes_ruta",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "incidentes_ruta"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4.4 Error CHECK Tipo de Incidente Inválido (400 Bad Request)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Rechaza tipo de incidente fuera de catálogo con HTTP 400', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "pm.test('Error PostgreSQL 23514 (check_violation)', function () {",
+                  "    pm.expect(pm.response.json().code).to.eql('23514');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{driver_token}}", "type": "text" },
+              { "key": "Content-Type", "value": "application/json", "type": "text" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"autobus_codigo\": \"{{test_bus_code}}\",\n  \"conductor_id\": \"{{driver_id}}\",\n  \"tipo\": \"TipoNoPermitido\",\n  \"titulo\": \"Prueba error CHECK\",\n  \"descripcion\": \"Debe ser rechazado por PostgreSQL.\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/rest/v1/incidentes_ruta",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "incidentes_ruta"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4.5 Consultar Notificaciones del Bus (200 OK)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna notificaciones del bus con HTTP 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{parent_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/notificaciones?autobus_codigo=eq.BUS-01&select=*",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "notificaciones"],
+              "query": [
+                { "key": "autobus_codigo", "value": "eq.BUS-01" },
+                { "key": "select", "value": "*" }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Limpieza de Datos de Prueba (Cleanup)",
+      "item": [
+        {
+          "name": "5.1 Eliminar Incidente de Prueba (200/204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eliminación de incidente exitosa (200 o 204)', function () {",
+                  "    pm.expect([200, 204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/incidentes_ruta?id=eq.{{created_incident_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "incidentes_ruta"],
+              "query": [{ "key": "id", "value": "eq.{{created_incident_id}}" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "5.2 Eliminar Estudiante de Prueba y Asistencia Cascade (200/204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eliminación de estudiante exitosa (200 o 204)', function () {",
+                  "    pm.expect([200, 204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/estudiantes_pasajeros?id=eq.{{created_student_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "estudiantes_pasajeros"],
+              "query": [{ "key": "id", "value": "eq.{{created_student_id}}" }]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "5.3 Eliminar Autobús de Prueba BUS-PM99 (200/204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eliminación de autobús de prueba exitosa (200 o 204)', function () {",
+                  "    pm.expect([200, 204]).to.include(pm.response.code);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "apikey", "value": "{{anon_key}}", "type": "text" },
+              { "key": "Authorization", "value": "Bearer {{owner_token}}", "type": "text" }
+            ],
+            "url": {
+              "raw": "{{base_url}}/rest/v1/autobuses?codigo=eq.{{test_bus_code}}",
+              "host": ["{{base_url}}"],
+              "path": ["rest", "v1", "autobuses"],
+              "query": [{ "key": "codigo", "value": "eq.{{test_bus_code}}" }]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
