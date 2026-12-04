@@ -50,6 +50,7 @@ app.*.map.json
 # Supabase
 supabase/.branches/
 supabase/.temp/
+supabase/snippets/
 *.env
 docker.env
 
