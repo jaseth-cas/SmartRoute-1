@@ -145,7 +145,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.owner)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'a0000000-0000-0000-0000-000000000001',
+                  name: 'Transportista Penonomé',
+                  email: 'dueno@smartroute.com',
+                  role: UserRole.owner,
+                  token: 'test.owner.jwt',
+                ),
+            ),
             Provider(create: (_) => AuthService(supabaseClient: supabase, httpClient: mockHttp)),
             Provider(create: (_) => BusService(supabaseClient: supabase)),
           ],
@@ -302,7 +311,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.owner)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'a0000000-0000-0000-0000-000000000001',
+                  name: 'Transportista Penonomé',
+                  email: 'dueno@smartroute.com',
+                  role: UserRole.owner,
+                  token: 'test.owner.jwt',
+                ),
+            ),
             Provider(create: (_) => AuthService(supabaseClient: supabase, httpClient: mockHttp)),
             Provider(create: (_) => BusService(supabaseClient: supabase)),
             Provider<StudentService>(
@@ -489,7 +507,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.owner)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'a0000000-0000-0000-0000-000000000001',
+                  name: 'Transportista Penonomé',
+                  email: 'dueno@smartroute.com',
+                  role: UserRole.owner,
+                  token: 'test.owner.jwt',
+                ),
+            ),
             Provider<BusService>(create: (_) => _NoRealtimeBusService(supabaseClient: supabase)),
             Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
             Provider<AttendanceService>(create: (_) => _NoRealtimeAttendanceService(supabaseClient: supabase)),
@@ -593,7 +620,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.owner)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'a0000000-0000-0000-0000-000000000001',
+                  name: 'Transportista Penonomé',
+                  email: 'dueno@smartroute.com',
+                  role: UserRole.owner,
+                  token: 'test.owner.jwt',
+                ),
+            ),
             Provider<BusService>(create: (_) => _NoRealtimeBusService(supabaseClient: supabase)),
             Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
             Provider<AttendanceService>(create: (_) => _NoRealtimeAttendanceService(supabaseClient: supabase)),

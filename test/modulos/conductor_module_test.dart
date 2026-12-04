@@ -310,7 +310,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.driver)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'b0000000-0000-0000-0000-000000000002',
+                  name: 'Conductor Principal',
+                  email: 'conductor@smartroute.com',
+                  role: UserRole.driver,
+                  token: 'test.driver.jwt',
+                ),
+            ),
             Provider(create: (_) => BusService(supabaseClient: supabase)),
             Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
           ],
@@ -419,7 +428,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.driver)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'b0000000-0000-0000-0000-000000000002',
+                  name: 'Conductor Principal',
+                  email: 'conductor@smartroute.com',
+                  role: UserRole.driver,
+                  token: 'test.driver.jwt',
+                ),
+            ),
             Provider(create: (_) => BusService(supabaseClient: supabase)),
             Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
             Provider<AttendanceService>(create: (_) => _NoRealtimeAttendanceService(supabaseClient: supabase)),
@@ -537,7 +555,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.driver)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'b0000000-0000-0000-0000-000000000002',
+                  name: 'Conductor Principal',
+                  email: 'conductor@smartroute.com',
+                  role: UserRole.driver,
+                  token: 'test.driver.jwt',
+                ),
+            ),
             Provider(create: (_) => BusService(supabaseClient: supabase)),
             Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
           ],
@@ -598,7 +625,16 @@ void main() {
       await tester.pumpWidget(
         MultiProvider(
           providers: [
-            ChangeNotifierProvider(create: (_) => SessionManager()..login(UserRole.driver)),
+            ChangeNotifierProvider(
+              create: (_) => SessionManager()
+                ..loginWithSupabase(
+                  userId: 'b0000000-0000-0000-0000-000000000002',
+                  name: 'Conductor Principal',
+                  email: 'conductor@smartroute.com',
+                  role: UserRole.driver,
+                  token: 'test.driver.jwt',
+                ),
+            ),
             Provider<StudentService>(create: (_) => _NoRealtimeStudentService(supabaseClient: supabase)),
             Provider<AttendanceService>(create: (_) => _NoRealtimeAttendanceService(supabaseClient: supabase)),
           ],

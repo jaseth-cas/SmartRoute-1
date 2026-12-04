@@ -301,7 +301,7 @@ class _DriverDemandScreenState extends State<DriverDemandScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  bus.routeName ?? 'Ruta Escolar Norte',
+                                  'Unidad ${bus.code} • Manifiesto de Hoy',
                                   style: GoogleFonts.plusJakartaSans(
                                     fontWeight: FontWeight.w800,
                                     fontSize: 15,
@@ -318,7 +318,7 @@ class _DriverDemandScreenState extends State<DriverDemandScreen> {
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  '${bus.seatsOccupied}/${bus.capacity} CUPOS',
+                                  '${_allPassengers.length}/${bus.capacity} CUPOS',
                                   style: GoogleFonts.jetBrainsMono(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w800,
@@ -636,6 +636,29 @@ class _StudentManifestCard extends StatelessWidget {
                     Text(
                       'Tutor: ${student.parentName} (${student.parentPhone})',
                       style: GoogleFonts.jetBrainsMono(fontSize: 10.5, color: SmartColors.deepBlue),
+                    ),
+                    const SizedBox(height: 3),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.school_rounded,
+                          size: 13,
+                          color: SmartColors.smartGreen,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            student.schoolName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: SmartColors.deepBlack,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

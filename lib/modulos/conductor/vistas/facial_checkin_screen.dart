@@ -47,7 +47,8 @@ class FacialCheckinScreen extends StatefulWidget {
   State<FacialCheckinScreen> createState() => _FacialCheckinScreenState();
 }
 
-class _FacialCheckinScreenState extends State<FacialCheckinScreen> {
+class _FacialCheckinScreenState extends State<FacialCheckinScreen>
+    with WidgetsBindingObserver {
   // Fases del flujo:
   // 0: Selección de estudiante del bus y permisos de cámara
   // 1: Alineación facial en vivo
@@ -89,15 +90,38 @@ class _FacialCheckinScreenState extends State<FacialCheckinScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cameraAdapter = widget.cameraAdapter ?? RealCameraManager();
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadBusStudents());
   }
 
+  void _releaseCameraImmediately() {
+    _liveFaceDetectionTimer?.cancel();
+    _liveFaceDetectionTimer = null;
+    _cameraAdapter.stop();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _releaseCameraImmediately();
+    }
+  }
+
+  @override
+  void deactivate() {
+    _releaseCameraImmediately();
+    super.deactivate();
+  }
+
   @override
   void dispose() {
-    _liveFaceDetectionTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     _countdownTimer?.cancel();
-    _cameraAdapter.stop();
+    _releaseCameraImmediately();
     super.dispose();
   }
 
@@ -223,7 +247,10 @@ class _FacialCheckinScreenState extends State<FacialCheckinScreen> {
     }
 
     final granted = await _cameraAdapter.requestCameraPermissionAndInit();
-    if (!mounted) return;
+    if (!mounted) {
+      _releaseCameraImmediately();
+      return;
+    }
 
     if (!granted) {
       setState(() {
@@ -649,12 +676,19 @@ class _FacialCheckinScreenState extends State<FacialCheckinScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: SmartColors.deepBlack,
-      body: SafeArea(
-        child: _currentPhase == 0
-            ? _buildPermissionGateUI()
-            : _buildFacialScannerHUD(),
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) {
+          _releaseCameraImmediately();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: SmartColors.deepBlack,
+        body: SafeArea(
+          child: _currentPhase == 0
+              ? _buildPermissionGateUI()
+              : _buildFacialScannerHUD(),
+        ),
       ),
     );
   }

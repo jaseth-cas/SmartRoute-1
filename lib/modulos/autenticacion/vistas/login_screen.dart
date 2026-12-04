@@ -57,18 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
   }
 
-  Future<void> _enterRole(UserRole role, {String? customName}) async {
-    String resolvedName = customName ?? _emailController.text;
-    if (customName == null && _emailController.text.contains('@')) {
-      resolvedName = _emailController.text.split('@')[0];
-      if (resolvedName.isNotEmpty) {
-        resolvedName = resolvedName[0].toUpperCase() + resolvedName.substring(1);
-      }
-    }
-    if (customName == null) {
-      context.read<SessionManager>().login(role, customName: resolvedName);
-    }
-
+  Future<void> _enterRole(UserRole role) async {
     await GpsPermissionHelper.ensureLocationReady(context);
     if (!mounted) return;
 
@@ -138,7 +127,7 @@ class _LoginScreenState extends State<LoginScreen> {
               token: session.accessToken,
             );
 
-        await _enterRole(matchedRole, customName: nombre);
+        await _enterRole(matchedRole);
         return;
       }
       throw StateError('No se recibió una sesión válida desde Supabase.');

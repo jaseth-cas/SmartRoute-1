@@ -22,6 +22,12 @@ extension type _JSAnalysisResult(JSObject _) implements JSObject {
   external num? get faceY;
   external num? get faceWidth;
   external num? get faceHeight;
+  external num? get imageAspectRatio;
+  external num? get boxLeft;
+  external num? get boxTop;
+  external num? get boxRight;
+  external num? get boxBottom;
+  external String? get geometryJson;
   external String? get status;
 }
 
@@ -30,19 +36,46 @@ extension type _JSAnalysisResult(JSObject _) implements JSObject {
 /// extraer muestras compactas de luminancia facial (16x16) desde BlazeFace/Canvas.
 class RealCameraManager implements FacialCameraAdapter {
   static int _viewIdCounter = 0;
+  static final Set<web.MediaStream> _activeStreams = <web.MediaStream>{};
   web.HTMLVideoElement? _videoElement;
   web.MediaStream? _mediaStream;
   String? _viewType;
   bool _isInitialized = false;
+  bool _stopRequested = false;
 
   String get viewType => _viewType ?? 'camera-video-view';
 
   @override
   bool get isInitialized => _isInitialized;
 
+  static void _stopStreamTracks(web.MediaStream? stream) {
+    if (stream == null) return;
+    try {
+      final tracks = stream.getTracks().toDart;
+      for (final track in tracks) {
+        try {
+          track.enabled = false;
+          track.stop();
+        } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  /// Detiene cualquier stream de cámara web activo en la pestaña actual.
+  static void stopAllActiveStreams() {
+    for (final s in _activeStreams.toList()) {
+      _stopStreamTracks(s);
+    }
+    _activeStreams.clear();
+  }
+
   @override
   Future<bool> requestCameraPermissionAndInit() async {
     try {
+      // Cerrar cualquier sesión previa antes de abrir una nueva
+      stop();
+      _stopRequested = false;
+
       final mediaDevices = web.window.navigator.mediaDevices;
 
       web.MediaStream? stream;
@@ -70,7 +103,14 @@ class RealCameraManager implements FacialCameraAdapter {
         stream = await streamPromise.toDart;
       }
 
+      // Si el usuario salió del panel mientras esperaba permisos/hardware, apagar de inmediato
+      if (_stopRequested) {
+        _stopStreamTracks(stream);
+        return false;
+      }
+
       _mediaStream = stream;
+      _activeStreams.add(stream);
 
       _viewIdCounter++;
       _viewType = 'real-camera-view-$_viewIdCounter';
@@ -123,6 +163,75 @@ class RealCameraManager implements FacialCameraAdapter {
       final fh = (res.faceHeight ?? 0.55).toDouble();
       final st = res.status ?? 'UNKNOWN';
 
+      final vW = _videoElement?.videoWidth ?? 0;
+      final vH = _videoElement?.videoHeight ?? 0;
+      final fallbackAspect = (vW > 0 && vH > 0) ? (vW / vH) : (4.0 / 3.0);
+      final imageAspect =
+          (res.imageAspectRatio?.toDouble() ?? fallbackAspect).clamp(0.35, 2.5);
+
+      Rect? normBox;
+      if (hasFace &&
+          res.boxLeft != null &&
+          res.boxTop != null &&
+          res.boxRight != null &&
+          res.boxBottom != null) {
+        final l = res.boxLeft!.toDouble().clamp(0.0, 1.0);
+        final t = res.boxTop!.toDouble().clamp(0.0, 1.0);
+        final r = res.boxRight!.toDouble().clamp(0.0, 1.0);
+        final b = res.boxBottom!.toDouble().clamp(0.0, 1.0);
+        if (r > l && b > t) {
+          normBox = Rect.fromLTRB(l, t, r, b);
+        }
+      }
+
+      final landmarks = <String, Offset>{};
+      final contours = <String, List<Offset>>{};
+      final geomRaw = res.geometryJson;
+      if (hasFace && geomRaw != null && geomRaw.isNotEmpty) {
+        try {
+          final decoded = jsonDecode(geomRaw);
+          if (decoded is Map<String, dynamic>) {
+            final rawLm = decoded['landmarks'];
+            if (rawLm is Map) {
+              rawLm.forEach((key, val) {
+                if (val is List && val.length >= 2) {
+                  final dx = (val[0] as num?)?.toDouble();
+                  final dy = (val[1] as num?)?.toDouble();
+                  if (dx != null && dy != null) {
+                    landmarks[key.toString()] = Offset(
+                      dx.clamp(0.0, 1.0),
+                      dy.clamp(0.0, 1.0),
+                    );
+                  }
+                }
+              });
+            }
+            final rawContours = decoded['contours'];
+            if (rawContours is Map) {
+              rawContours.forEach((key, val) {
+                if (val is List) {
+                  final pts = <Offset>[];
+                  for (final pt in val) {
+                    if (pt is List && pt.length >= 2) {
+                      final dx = (pt[0] as num?)?.toDouble();
+                      final dy = (pt[1] as num?)?.toDouble();
+                      if (dx != null && dy != null) {
+                        pts.add(Offset(dx.clamp(0.0, 1.0), dy.clamp(0.0, 1.0)));
+                      }
+                    }
+                  }
+                  if (pts.isNotEmpty) {
+                    contours[key.toString()] = pts;
+                  }
+                }
+              });
+            }
+          }
+        } catch (parseErr) {
+          debugPrint('Aviso parseando geometría facial Web: $parseErr');
+        }
+      }
+
       return RealFaceDetectionResult(
         hasFace: hasFace,
         isNoseAligned: isNose,
@@ -132,6 +241,11 @@ class RealCameraManager implements FacialCameraAdapter {
         faceWidth: fw,
         faceHeight: fh,
         status: st,
+        normalizedBoundingBox: normBox,
+        normalizedLandmarks: landmarks,
+        normalizedContours: contours,
+        imageAspectRatio: imageAspect,
+        isMirrored: true,
       );
     } catch (e) {
       return RealFaceDetectionResult.noFace('ERROR_ANALISIS: $e');
@@ -185,17 +299,21 @@ class RealCameraManager implements FacialCameraAdapter {
 
   @override
   void stop() {
+    _stopRequested = true;
+    _isInitialized = false;
     try {
-      if (_mediaStream != null) {
-        final tracks = _mediaStream!.getTracks().toDart;
-        for (final track in tracks) {
-          track.stop();
-        }
+      _stopStreamTracks(_mediaStream);
+      stopAllActiveStreams();
+      if (_videoElement != null) {
+        try {
+          _videoElement!.pause();
+          _videoElement!.srcObject = null;
+          _videoElement!.load();
+          _videoElement!.remove();
+        } catch (_) {}
       }
-      _videoElement?.pause();
-      _videoElement?.srcObject = null;
+      _videoElement = null;
       _mediaStream = null;
-      _isInitialized = false;
     } catch (e) {
       debugPrint('Aviso deteniendo cámara web: $e');
     }

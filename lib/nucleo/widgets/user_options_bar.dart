@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
 import 'package:smartroute_flutter/nucleo/modelos/models.dart';
+import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
 import 'package:smartroute_flutter/nucleo/tema/colors.dart';
 import 'package:smartroute_flutter/nucleo/widgets/neumorphic_box.dart';
 
@@ -19,6 +20,9 @@ class UserAppBarActions extends StatelessWidget {
   final VoidCallback? onNotificationTap;
   final double? buttonSize;
   final bool noTrailingPadding;
+  final String? statusText;
+  final String? statusDescription;
+  final Color? statusColor;
 
   const UserAppBarActions({
     super.key,
@@ -26,6 +30,9 @@ class UserAppBarActions extends StatelessWidget {
     this.onNotificationTap,
     this.buttonSize,
     this.noTrailingPadding = false,
+    this.statusText,
+    this.statusDescription,
+    this.statusColor,
   });
 
   @override
@@ -35,17 +42,17 @@ class UserAppBarActions extends StatelessWidget {
     final role = session?.role ?? UserRole.student;
 
     String roleLabel = 'Estudiante / Tutor';
-    String statusTitle = 'A bordo • BUS-01';
-    Color statusColor = SmartColors.smartGreen;
+    String statusTitle = statusText ?? 'En espera de recogida';
+    Color resolvedStatusColor = statusColor ?? SmartColors.deepBlue;
 
     if (role == UserRole.driver) {
       roleLabel = 'Conductor de Ruta';
-      statusTitle = 'En servicio • GPS Activo';
-      statusColor = SmartColors.vibrantCyan;
+      statusTitle = statusText ?? 'En servicio • GPS Activo';
+      resolvedStatusColor = statusColor ?? SmartColors.vibrantCyan;
     } else if (role == UserRole.owner) {
       roleLabel = 'Transportista / Flota';
-      statusTitle = 'Flota activa • 2 unidades';
-      statusColor = SmartColors.electricCyan;
+      statusTitle = statusText ?? 'Flota activa';
+      resolvedStatusColor = statusColor ?? SmartColors.electricCyan;
     }
 
     final effectiveSize = buttonSize ?? 42.0;
@@ -83,7 +90,13 @@ class UserAppBarActions extends StatelessWidget {
                 if (value == 'perfil') {
                   _handleProfileClick(context, role, sessionManager);
                 } else if (value == 'estado') {
-                  _handleStatusClick(context, role, sessionManager, statusTitle, statusColor);
+                  _handleStatusClick(
+                    context,
+                    role,
+                    sessionManager,
+                    statusTitle,
+                    resolvedStatusColor,
+                  );
                 } else if (value == 'logout') {
                   _handleLogoutClick(context, sessionManager);
                 }
@@ -172,10 +185,10 @@ class UserAppBarActions extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.12),
+                          color: resolvedStatusColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: Icon(Icons.radar_rounded, size: 18, color: statusColor),
+                        child: Icon(Icons.radar_rounded, size: 18, color: resolvedStatusColor),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -196,7 +209,7 @@ class UserAppBarActions extends StatelessWidget {
                               style: GoogleFonts.jetBrainsMono(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w600,
-                                color: const Color(0xFF10B981),
+                                color: resolvedStatusColor,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -207,8 +220,8 @@ class UserAppBarActions extends StatelessWidget {
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF10B981),
+                        decoration: BoxDecoration(
+                          color: resolvedStatusColor,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -430,11 +443,12 @@ class UserAppBarActions extends StatelessWidget {
             ),
             const SizedBox(height: 14),
             Text(
-              role == UserRole.student
-                  ? 'El estudiante se encuentra debidamente verificado por reconocimiento facial biométrico y la unidad escolar está en camino.'
-                  : role == UserRole.driver
-                      ? 'La telemetría GPS se encuentra sincronizada con la nube de SmartRoute a 42 km/h con 8 estudiantes a bordo.'
-                      : 'Todas las unidades de la flota se encuentran operativas con geocercas y despacho activo.',
+              statusDescription ??
+                  (role == UserRole.student
+                      ? 'Consulta el estado en tiempo real del estudiante sincronizado con el conductor.'
+                      : role == UserRole.driver
+                          ? 'La telemetría GPS se encuentra sincronizada con la nube de SmartRoute.'
+                          : 'Las unidades de la flota se encuentran operativas con seguimiento activo.'),
               style: GoogleFonts.plusJakartaSans(fontSize: 12.5, color: const Color(0xFF475569)),
             ),
           ],
@@ -491,10 +505,15 @@ class UserAppBarActions extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(ctx);
+              try {
+                await SupabaseConfig.client.auth.signOut();
+              } catch (_) {}
               sessionManager.logout();
-              context.go('/login');
+              if (context.mounted) {
+                context.go('/login');
+              }
             },
             child: Text(
               'CERRAR SESIÓN',

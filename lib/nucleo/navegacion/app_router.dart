@@ -283,15 +283,7 @@ class AppRouter {
                               state.matchedLocation == '/register';
         
         if (!isLoggedIn && !isGoingToAuth) {
-          // Si intenta acceder directamente a un panel sin estar logueado, se auto-inicializa la sesión en ese rol
-          if (state.matchedLocation.startsWith('/driver')) {
-            sessionManager.login(UserRole.driver);
-          } else if (state.matchedLocation.startsWith('/owner')) {
-            sessionManager.login(UserRole.owner);
-          } else {
-            sessionManager.login(UserRole.student);
-          }
-          return null;
+          return '/login';
         }
         return null; // Permitir el acceso
       },

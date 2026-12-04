@@ -225,7 +225,14 @@ void main() {
           MultiProvider(
             providers: [
               ChangeNotifierProvider(
-                create: (_) => SessionManager()..login(UserRole.student),
+                create: (_) => SessionManager()
+                  ..loginWithSupabase(
+                    userId: 'c0000000-0000-0000-0000-000000000003',
+                    name: 'Padre de Familia',
+                    email: 'padre1@smartroute.com',
+                    role: UserRole.student,
+                    token: 'test.student.jwt',
+                  ),
               ),
               Provider(create: (_) => StudentService(supabaseClient: supabase)),
               Provider.value(value: biometricService),
@@ -361,7 +368,14 @@ void main() {
           MultiProvider(
             providers: [
               ChangeNotifierProvider(
-                create: (_) => SessionManager()..login(UserRole.student),
+                create: (_) => SessionManager()
+                  ..loginWithSupabase(
+                    userId: 'c0000000-0000-0000-0000-000000000003',
+                    name: 'Padre de Familia',
+                    email: 'padre1@smartroute.com',
+                    role: UserRole.student,
+                    token: 'test.student.jwt',
+                  ),
               ),
               Provider(create: (_) => StudentService(supabaseClient: supabase)),
               Provider.value(value: biometricService),

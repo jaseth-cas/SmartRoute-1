@@ -576,8 +576,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             ...schoolMarkers.map(
               (dest) => Marker(
                 point: dest.point,
-                width: isMobile ? 30 : 145,
-                height: isMobile ? 30 : 56,
+                width: isMobile ? 30 : 175,
+                height: isMobile ? 30 : 74,
                 child: _buildLocationPin(
                   title: dest.name.toUpperCase(),
                   subtitle: 'Destino escolar',
@@ -596,8 +596,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               final isOnboard = student.status == PassengerStatus.onboard;
               return Marker(
                 point: LatLng(student.pickupLatitude!, student.pickupLongitude!),
-                width: isMobile ? 30 : 145,
-                height: isMobile ? 30 : 56,
+                width: isMobile ? 30 : 175,
+                height: isMobile ? 30 : 74,
                 child: _buildLocationPin(
                   title: 'CASA: ${student.name.toUpperCase()}',
                   subtitle: isAbsent
@@ -1042,7 +1042,7 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '${bus?.seatsOccupied ?? _passengers.length}/${bus?.capacity ?? 0} ALUMNOS • CABINA OK',
+                          '${_passengers.where((p) => p.status == PassengerStatus.onboard).length}/${bus?.capacity ?? 0} A BORDO • CABINA OK',
                           style: GoogleFonts.jetBrainsMono(
                             fontSize: 9,
                             fontWeight: FontWeight.w700,
@@ -1560,6 +1560,8 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
             children: [
               Text(
                 title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.jetBrainsMono(
                   fontSize: 8.5,
                   fontWeight: FontWeight.w800,
@@ -1568,6 +1570,9 @@ class _DriverHomeScreenState extends State<DriverHomeScreen> {
               ),
               Text(
                 subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 7.5,
                   fontWeight: FontWeight.w600,

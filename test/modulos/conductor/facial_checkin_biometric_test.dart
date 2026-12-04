@@ -277,7 +277,14 @@ void main() {
           MultiProvider(
             providers: [
               ChangeNotifierProvider(
-                create: (_) => SessionManager()..login(UserRole.driver),
+                create: (_) => SessionManager()
+                  ..loginWithSupabase(
+                    userId: 'b0000000-0000-0000-0000-000000000002',
+                    name: 'Conductor Principal',
+                    email: 'conductor@smartroute.com',
+                    role: UserRole.driver,
+                    token: 'test.driver.jwt',
+                  ),
               ),
               Provider(create: (_) => BusService(supabaseClient: supabase)),
               Provider(create: (_) => StudentService(supabaseClient: supabase)),
@@ -426,7 +433,14 @@ void main() {
           MultiProvider(
             providers: [
               ChangeNotifierProvider(
-                create: (_) => SessionManager()..login(UserRole.driver),
+                create: (_) => SessionManager()
+                  ..loginWithSupabase(
+                    userId: 'b0000000-0000-0000-0000-000000000002',
+                    name: 'Conductor Principal',
+                    email: 'conductor@smartroute.com',
+                    role: UserRole.driver,
+                    token: 'test.driver.jwt',
+                  ),
               ),
               Provider(create: (_) => BusService(supabaseClient: supabase)),
               Provider(create: (_) => StudentService(supabaseClient: supabase)),
@@ -575,7 +589,14 @@ void main() {
           MultiProvider(
             providers: [
               ChangeNotifierProvider(
-                create: (_) => SessionManager()..login(UserRole.driver),
+                create: (_) => SessionManager()
+                  ..loginWithSupabase(
+                    userId: 'b0000000-0000-0000-0000-000000000002',
+                    name: 'Conductor Principal',
+                    email: 'conductor@smartroute.com',
+                    role: UserRole.driver,
+                    token: 'test.driver.jwt',
+                  ),
               ),
               Provider(create: (_) => BusService(supabaseClient: supabase)),
               Provider(create: (_) => StudentService(supabaseClient: supabase)),

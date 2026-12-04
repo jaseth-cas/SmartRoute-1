@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
+import 'package:smartroute_flutter/nucleo/modelos/models.dart';
 import 'package:smartroute_flutter/nucleo/navegacion/app_router.dart';
 import 'package:smartroute_flutter/nucleo/servicios/auth_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/bus_service.dart';
@@ -14,15 +15,68 @@ import 'package:smartroute_flutter/nucleo/servicios/osrm_routing_service.dart';
 import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
 import 'package:smartroute_flutter/nucleo/tema/theme.dart';
 
+/// Restaura la sesión persistida de Supabase en [SessionManager] al recargar (F5 / Ctrl+Shift+R).
+Future<void> _restorePersistedSession(
+  SessionManager sessionManager,
+  AuthService authService,
+) async {
+  try {
+    final supabaseSession = SupabaseConfig.client.auth.currentSession;
+    final user = SupabaseConfig.client.auth.currentUser;
+    if (supabaseSession == null || user == null) {
+      sessionManager.logout();
+      return;
+    }
+
+    Map<String, dynamic>? profile;
+    try {
+      profile = await authService
+          .fetchUserProfile(user.id)
+          .timeout(const Duration(seconds: 2));
+    } catch (e) {
+      debugPrint('Aviso restaurando perfil desde Supabase: $e');
+    }
+
+    final email = user.email ?? profile?['email']?.toString() ?? '';
+    final nombre = profile?['nombre']?.toString() ??
+        user.userMetadata?['nombre']?.toString() ??
+        (email.contains('@') ? email.split('@').first : 'Usuario');
+    final rolStr = profile?['rol']?.toString() ??
+        user.userMetadata?['rol']?.toString() ??
+        UserRole.student.name;
+
+    final matchedRole = UserRole.values.firstWhere(
+      (r) => r.name == rolStr,
+      orElse: () => UserRole.student,
+    );
+
+    sessionManager.loginWithSupabase(
+      userId: user.id,
+      name: nombre,
+      email: email,
+      role: matchedRole,
+      token: supabaseSession.accessToken,
+    );
+  } catch (e) {
+    debugPrint('Aviso restaurando sesión persistida: $e');
+    sessionManager.logout();
+  }
+}
+
 /// Punto de entrada principal de la aplicación SmartRoute.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final sessionManager = SessionManager();
+  final authService = AuthService();
+
   // Inicializa la conexión con el servidor local de Supabase (Docker)
   try {
     await SupabaseConfig.initialize();
+    await _restorePersistedSession(sessionManager, authService);
   } catch (e) {
     debugPrint('Aviso: Inicialización de Supabase: $e');
+    sessionManager.logout();
   }
 
   runApp(
@@ -31,8 +85,8 @@ void main() async {
     MultiProvider(
       providers: [
         // SessionManager maneja el inicio de sesión y los datos del usuario activo.
-        ChangeNotifierProvider(create: (_) => SessionManager()),
-        Provider(create: (_) => AuthService()),
+        ChangeNotifierProvider.value(value: sessionManager),
+        Provider.value(value: authService),
         Provider(create: (_) => BusService()),
         Provider(create: (_) => StudentService()),
         Provider(create: (_) => AttendanceService()),

@@ -120,13 +120,44 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     }
   }
 
+  PassengerStatus _parseAttendanceStatus(String? raw) {
+    switch (raw?.toLowerCase().trim()) {
+      case 'onboard':
+        return PassengerStatus.onboard;
+      case 'delivered':
+        return PassengerStatus.delivered;
+      case 'absent':
+        return PassengerStatus.absent;
+      default:
+        return PassengerStatus.waiting;
+    }
+  }
+
   void _setupRealtimeSubscription() {
     try {
       final attendanceService = context.read<AttendanceService>();
-      _attendanceSub = attendanceService.streamTodayAttendance().listen((_) {
-        if (mounted) {
-          _loadStudentData(silent: true);
+      _attendanceSub = attendanceService.streamTodayAttendance().listen((records) {
+        if (!mounted) return;
+        final current = _student;
+        if (current != null) {
+          final matched = records
+              .where((r) => (r['estudiante_id'] as num?)?.toInt() == current.id)
+              .firstOrNull;
+          if (matched != null) {
+            final nextStatus = _parseAttendanceStatus(matched['estado']?.toString());
+            final nextTime = matched['hora_abordaje']?.toString();
+            if (nextStatus != current.status ||
+                (nextTime != null && nextTime != current.lastBoardingTime)) {
+              setState(() {
+                _student = current.copyWith(
+                  status: nextStatus,
+                  lastBoardingTime: nextTime ?? current.lastBoardingTime,
+                );
+              });
+            }
+          }
         }
+        _loadStudentData(silent: true);
       });
     } catch (e) {
       debugPrint('Aviso en stream de asistencia: $e');
@@ -163,6 +194,30 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
     final isOnboard = student?.status == PassengerStatus.onboard;
     final isDelivered = student?.status == PassengerStatus.delivered;
 
+    final busLabel = student?.busCode ?? 'BUS-01';
+    final schoolLabel = student?.schoolName ?? 'el colegio';
+    final String menuStatusText = isAbsent
+        ? 'Ausente • Sin recogida'
+        : isDelivered
+            ? 'Entregado • $busLabel'
+            : isOnboard
+                ? 'A bordo • $busLabel'
+                : 'En espera • $busLabel';
+    final String menuStatusDesc = isAbsent
+        ? 'Se notificó inasistencia hoy; la parada fue omitida en la ruta.'
+        : isDelivered
+            ? 'El estudiante fue entregado de forma segura en $schoolLabel.'
+            : isOnboard
+                ? 'El estudiante se encuentra a bordo de la unidad $busLabel verificado por el conductor.'
+                : 'La unidad $busLabel se encuentra en camino hacia la parada del estudiante.';
+    final Color menuStatusColor = isAbsent
+        ? SmartColors.primaryCrimson
+        : isDelivered
+            ? const Color(0xFF10B981)
+            : isOnboard
+                ? SmartColors.vibrantCyan
+                : SmartColors.deepBlue;
+
     return PopScope(
       canPop: false,
       child: Scaffold(
@@ -189,8 +244,12 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
               ),
             ],
           ),
-          actions: const [
-            UserAppBarActions(),
+          actions: [
+            UserAppBarActions(
+              statusText: menuStatusText,
+              statusDescription: menuStatusDesc,
+              statusColor: menuStatusColor,
+            ),
           ],
           backgroundColor: SmartColors.neuBackground,
           elevation: 0,
@@ -314,7 +373,11 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                         border: Border.all(
                           color: isAbsent
                               ? SmartColors.primaryCrimson.withValues(alpha: 0.3)
-                              : (isOnboard ? SmartColors.vibrantCyan.withValues(alpha: 0.4) : SmartColors.vibrantCyan.withValues(alpha: 0.2)),
+                              : isDelivered
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.45)
+                                  : (isOnboard
+                                      ? SmartColors.vibrantCyan.withValues(alpha: 0.4)
+                                      : SmartColors.vibrantCyan.withValues(alpha: 0.2)),
                           width: 1.5,
                         ),
                         child: Column(
@@ -327,16 +390,28 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                                   decoration: BoxDecoration(
                                     color: isAbsent
                                         ? SmartColors.primaryCrimson.withValues(alpha: 0.15)
-                                        : (isOnboard ? SmartColors.vibrantCyan : SmartColors.deepBlue.withValues(alpha: 0.1)),
+                                        : isDelivered
+                                            ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                                            : (isOnboard
+                                                ? SmartColors.vibrantCyan
+                                                : SmartColors.deepBlue.withValues(alpha: 0.1)),
                                     shape: BoxShape.circle,
                                   ),
                                   child: Icon(
                                     isAbsent
                                         ? Icons.person_off_rounded
-                                        : (isOnboard ? Icons.face_retouching_natural_rounded : Icons.directions_bus_rounded),
+                                        : isDelivered
+                                            ? Icons.check_circle_rounded
+                                            : (isOnboard
+                                                ? Icons.face_retouching_natural_rounded
+                                                : Icons.directions_bus_rounded),
                                     color: isAbsent
                                         ? SmartColors.primaryCrimson
-                                        : (isOnboard ? SmartColors.deepBlack : SmartColors.deepBlue),
+                                        : isDelivered
+                                            ? const Color(0xFF10B981)
+                                            : (isOnboard
+                                                ? SmartColors.deepBlack
+                                                : SmartColors.deepBlue),
                                     size: 22,
                                   ),
                                 ),
@@ -348,21 +423,31 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                                       Text(
                                         isAbsent
                                             ? 'AUSENCIA CONFIRMADA'
-                                            : (isOnboard ? 'ESTUDIANTE A BORDO' : 'EN ESPERA DE RECOGIDA'),
+                                            : isDelivered
+                                                ? 'ESTUDIANTE ENTREGADO'
+                                                : (isOnboard
+                                                    ? 'ESTUDIANTE A BORDO'
+                                                    : 'EN ESPERA DE RECOGIDA'),
                                         style: GoogleFonts.plusJakartaSans(
                                           fontWeight: FontWeight.w900,
                                           fontSize: 15.5,
                                           letterSpacing: 0.4,
-                                          color: isOnboard ? SmartColors.ghostWhite : SmartColors.deepBlack,
+                                          color: isOnboard
+                                              ? SmartColors.ghostWhite
+                                              : (isDelivered
+                                                  ? const Color(0xFF047857)
+                                                  : SmartColors.deepBlack),
                                         ),
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
                                         isAbsent
                                             ? 'El bus omitirá tu parada para optimizar la ruta'
-                                            : (isOnboard
-                                                ? 'Verificado por IA Facial a las ${student.lastBoardingTime ?? "07:14 AM"}'
-                                                : 'El bus escolar se aproxima a tu domicilio'),
+                                            : isDelivered
+                                                ? 'Entregado de forma segura en ${student.schoolName}${student.lastBoardingTime != null ? " (${student.lastBoardingTime})" : ""}'
+                                                : (isOnboard
+                                                    ? 'Subiendo en el bus • Verificado a las ${student.lastBoardingTime ?? "ahora"}'
+                                                    : 'El bus escolar se aproxima a tu domicilio'),
                                         style: GoogleFonts.plusJakartaSans(
                                           fontSize: 12,
                                           color: isOnboard ? Colors.white70 : SmartColors.smartGray,
@@ -397,16 +482,28 @@ class _StudentHomeScreenState extends State<StudentHomeScreen> {
                                       children: [
                                         Icon(
                                           Icons.verified_rounded,
-                                          color: isOnboard ? SmartColors.vibrantCyan : SmartColors.deepBlue,
+                                          color: isOnboard
+                                              ? SmartColors.vibrantCyan
+                                              : (isDelivered
+                                                  ? const Color(0xFF10B981)
+                                                  : SmartColors.deepBlue),
                                           size: 16,
                                         ),
                                         const SizedBox(width: 8),
                                         Text(
-                                          isOnboard ? 'BIOMETRÍA FACIAL OK (99.8%)' : 'PROTOCOLO TRUST & SAFETY',
+                                          isDelivered
+                                              ? 'ENTREGA SEGURA CONFIRMADA'
+                                              : (isOnboard
+                                                  ? 'BIOMETRÍA FACIAL OK'
+                                                  : 'PROTOCOLO TRUST & SAFETY'),
                                           style: GoogleFonts.jetBrainsMono(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
-                                            color: isOnboard ? SmartColors.vibrantCyan : SmartColors.deepBlue,
+                                            color: isOnboard
+                                                ? SmartColors.vibrantCyan
+                                                : (isDelivered
+                                                    ? const Color(0xFF047857)
+                                                    : SmartColors.deepBlue),
                                           ),
                                         ),
                                       ],

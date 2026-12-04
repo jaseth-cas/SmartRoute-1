@@ -68,7 +68,8 @@ class StudentFacialBiometricsScreen extends StatefulWidget {
 }
 
 class _StudentFacialBiometricsScreenState
-    extends State<StudentFacialBiometricsScreen> {
+    extends State<StudentFacialBiometricsScreen>
+    with WidgetsBindingObserver {
   late final FacialCameraAdapter _cameraAdapter;
   StudentPassengerMock? _student;
   StudentBiometricStatus? _biometricStatus;
@@ -101,6 +102,7 @@ class _StudentFacialBiometricsScreenState
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cameraAdapter = widget.cameraAdapter ?? RealCameraManager();
     _student = widget.student;
     if (widget.student != null) {
@@ -118,10 +120,33 @@ class _StudentFacialBiometricsScreenState
     WidgetsBinding.instance.addPostFrameCallback((_) => _initializeScreen());
   }
 
+  void _releaseCameraImmediately() {
+    _liveMeshTimer?.cancel();
+    _liveMeshTimer = null;
+    _cameraReady = false;
+    _cameraAdapter.stop();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _releaseCameraImmediately();
+    }
+  }
+
+  @override
+  void deactivate() {
+    _releaseCameraImmediately();
+    super.deactivate();
+  }
+
   @override
   void dispose() {
-    _liveMeshTimer?.cancel();
-    _cameraAdapter.stop();
+    WidgetsBinding.instance.removeObserver(this);
+    _releaseCameraImmediately();
     super.dispose();
   }
 
@@ -198,7 +223,10 @@ class _StudentFacialBiometricsScreenState
     });
 
     final granted = await _cameraAdapter.requestCameraPermissionAndInit();
-    if (!mounted) return;
+    if (!mounted) {
+      _releaseCameraImmediately();
+      return;
+    }
     setState(() {
       _isBusy = false;
       _cameraReady = granted;
@@ -522,10 +550,16 @@ class _StudentFacialBiometricsScreenState
     final hasFailedTest = _lastTestResult != null && !_lastTestResult!.isApproved;
     final studentLabel = _student?.name ?? 'ESTUDIANTE';
 
-    return Scaffold(
-      backgroundColor: SmartColors.deepBlack,
-      body: SafeArea(
-        child: FacialBiometricScannerPanel(
+    return PopScope(
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) {
+          _releaseCameraImmediately();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: SmartColors.deepBlack,
+        body: SafeArea(
+          child: FacialBiometricScannerPanel(
           cameraActive: _cameraReady,
           cameraPreview: _cameraAdapter.buildPreviewWidget(
             fallback: Container(
@@ -557,6 +591,7 @@ class _StudentFacialBiometricsScreenState
           topHeader: _buildTopFloatingHeader(isActive, studentLabel),
           bottomBar: _buildBottomFloatingControlSheet(isActive),
         ),
+      ),
       ),
     );
   }

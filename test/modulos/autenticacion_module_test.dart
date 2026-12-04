@@ -68,29 +68,24 @@ void main() {
       GeolocatorPlatform.instance = originalPlatform;
     });
 
-    test('SessionManager gestiona login, conmutación de roles y logout', () {
+    test('SessionManager inicia sin sesión, gestiona loginWithSupabase, actualización y logout', () {
       final manager = SessionManager();
       int notifications = 0;
       manager.addListener(() => notifications++);
 
-      expect(manager.isLoggedIn, isTrue);
-      expect(manager.currentSession?.email, 'padre1@smartroute.com');
-
-      manager.logout();
       expect(manager.isLoggedIn, isFalse);
+      expect(manager.currentSession, isNull);
 
-      manager.login(UserRole.student);
+      manager.loginWithSupabase(
+        userId: 'c0000000-0000-0000-0000-000000000003',
+        name: 'Carlos Gómez',
+        email: 'padre1@smartroute.com',
+        role: UserRole.student,
+        token: 'supabase.jwt.student',
+      );
+      expect(manager.isLoggedIn, isTrue);
       expect(manager.currentSession!.userId, 'c0000000-0000-0000-0000-000000000003');
       expect(manager.currentSession!.email, 'padre1@smartroute.com');
-
-      manager.switchRole(UserRole.driver);
-      expect(manager.currentSession!.userId, 'b0000000-0000-0000-0000-000000000002');
-      expect(manager.currentSession!.email, 'conductor@smartroute.com');
-
-      manager.switchRole(UserRole.owner);
-      expect(manager.currentSession!.userId, 'a0000000-0000-0000-0000-000000000001');
-      expect(manager.currentSession!.email, 'dueno@smartroute.com');
-      expect(notifications, 4);
 
       manager.loginWithSupabase(
         userId: 'b0000000-0000-0000-0000-000000000005',
@@ -100,9 +95,15 @@ void main() {
         token: 'real.jwt.token',
       );
       expect(manager.currentSession!.token, 'real.jwt.token');
+      expect(manager.currentRole, UserRole.driver);
 
       manager.updateUserInfo(name: 'Luis Mendoza');
       expect(manager.currentSession!.name, 'Luis Mendoza');
+
+      manager.logout();
+      expect(manager.isLoggedIn, isFalse);
+      expect(manager.currentSession, isNull);
+      expect(notifications, 4);
     });
 
     test('AuthService valida correos, registra conductores y propaga fallos de red', () async {
