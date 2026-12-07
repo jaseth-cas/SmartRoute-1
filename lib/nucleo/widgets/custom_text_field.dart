@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:smartroute_flutter/nucleo/tema/colors.dart';
 
@@ -13,6 +14,8 @@ class CustomTextField extends StatelessWidget {
   final void Function(String)? onChanged;
   final TextEditingController? controller;
   final int maxLines;
+  final int? maxLength;
+  final List<TextInputFormatter>? inputFormatters;
 
   const CustomTextField({
     super.key,
@@ -26,6 +29,8 @@ class CustomTextField extends StatelessWidget {
     this.onChanged,
     this.controller,
     this.maxLines = 1,
+    this.maxLength,
+    this.inputFormatters,
   });
 
   @override
@@ -81,6 +86,11 @@ class CustomTextField extends StatelessWidget {
             validator: validator,
             onChanged: onChanged,
             maxLines: maxLines,
+            inputFormatters: [
+              if (maxLength != null)
+                LengthLimitingTextInputFormatter(maxLength),
+              ...?inputFormatters,
+            ],
             style: GoogleFonts.plusJakartaSans(
               fontSize: 14.5,
               fontWeight: FontWeight.w600,

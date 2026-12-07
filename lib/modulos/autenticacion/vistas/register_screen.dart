@@ -238,12 +238,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       label: 'Nombre Completo',
                       hint: 'Ej. Roberto Morales',
                       prefixIcon: Icons.badge_outlined,
-                      validator: (val) {
-                        if (val == null || val.trim().isEmpty) {
-                          return 'El nombre es requerido';
-                        }
-                        return null;
-                      },
+                      maxLength: Validators.maxNameLength,
+                      validator: (val) => Validators.validateRequired(
+                        val,
+                        fieldName: 'El nombre',
+                        maxLength: Validators.maxNameLength,
+                      ),
                       onChanged: (val) => _name = val,
                     ),
                     const SizedBox(height: 16),
@@ -253,6 +253,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       hint: 'correo@ejemplo.com',
                       prefixIcon: Icons.alternate_email_rounded,
                       keyboardType: TextInputType.emailAddress,
+                      maxLength: Validators.maxEmailLength,
                       validator: Validators.validateEmail,
                       onChanged: (val) => _email = val,
                     ),
@@ -263,6 +264,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       hint: '••••••••',
                       prefixIcon: Icons.lock_outline_rounded,
                       isPassword: !_passwordVisible,
+                      maxLength: Validators.maxPasswordLength,
                       validator: Validators.validatePassword,
                       onChanged: (val) => _password = val,
                       suffixIcon: IconButton(
@@ -284,6 +286,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       hint: 'Repite tu contraseña',
                       prefixIcon: Icons.lock_outline_rounded,
                       isPassword: true,
+                      maxLength: Validators.maxPasswordLength,
                       validator: (val) {
                         if (val == null || val.isEmpty) return 'Confirma tu contraseña';
                         if (val != _password) return 'Las contraseñas no coinciden';

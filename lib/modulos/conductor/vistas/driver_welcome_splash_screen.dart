@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:smartroute_flutter/modulos/autenticacion/datos/session_manager.dart';
+import 'package:smartroute_flutter/nucleo/servicios/bus_service.dart';
 import 'package:smartroute_flutter/nucleo/tema/colors.dart';
 import 'package:smartroute_flutter/nucleo/widgets/neumorphic_box.dart';
 
@@ -24,6 +25,8 @@ class _DriverWelcomeSplashScreenState extends State<DriverWelcomeSplashScreen>
   Timer? _autoTransitionTimer;
   double _progress = 0.0;
   Timer? _progressTimer;
+  List<Map<String, dynamic>> _pendingInvitations = const [];
+  bool _isRespondingInvite = false;
 
   @override
   void initState() {
@@ -70,6 +73,77 @@ class _DriverWelcomeSplashScreenState extends State<DriverWelcomeSplashScreen>
     _autoTransitionTimer = Timer(const Duration(milliseconds: 3800), () {
       _proceedToCardSorting();
     });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadPendingInvitations();
+    });
+  }
+
+  Future<void> _loadPendingInvitations() async {
+    if (!mounted) return;
+    try {
+      final session = context.read<SessionManager>().currentSession;
+      final userId = session?.userId ?? '';
+      if (userId.isEmpty) return;
+
+      BusService busService;
+      try {
+        busService = context.read<BusService>();
+      } catch (_) {
+        busService = BusService();
+      }
+
+      final invites = await busService.getPendingDriverLinkNotices(userId);
+      if (!mounted || invites.isEmpty) return;
+
+      // Pausar la transición automática para que el conductor vea el aviso de vinculación
+      _autoTransitionTimer?.cancel();
+      _progressTimer?.cancel();
+      setState(() {
+        _pendingInvitations = invites;
+        _progress = 1.0;
+      });
+    } catch (_) {
+      // Sin conexión o en entorno de pruebas aislado: continuar flujo normal
+    }
+  }
+
+  Future<void> _acknowledgeLinkNotice(Map<String, dynamic> notice) async {
+    if (_isRespondingInvite || !mounted) return;
+    setState(() => _isRespondingInvite = true);
+    try {
+      final notifId = notice['id'] is int
+          ? notice['id'] as int
+          : int.tryParse(notice['id']?.toString() ?? '0') ?? 0;
+
+      BusService busService;
+      try {
+        busService = context.read<BusService>();
+      } catch (_) {
+        busService = BusService();
+      }
+
+      if (notifId > 0) {
+        await busService.acknowledgeDriverLinkNotice(notifId);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _pendingInvitations = _pendingInvitations
+            .where((item) => item['id'] != notice['id'])
+            .toList();
+        _isRespondingInvite = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isRespondingInvite = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo marcar el aviso: $e'),
+          backgroundColor: SmartColors.smartRed,
+        ),
+      );
+    }
   }
 
   @override
@@ -152,6 +226,12 @@ class _DriverWelcomeSplashScreenState extends State<DriverWelcomeSplashScreen>
                       ),
 
                       const SizedBox(height: 24),
+
+                      // Invitación de Flota Pendiente (si un dueño invitó por correo)
+                      if (_pendingInvitations.isNotEmpty) ...[
+                        _buildPendingInvitationCard(_pendingInvitations.first),
+                        const SizedBox(height: 18),
+                      ],
 
                       // Tarjeta Principal de Bienvenida Neumórfica
                       NeumorphicBox(
@@ -444,6 +524,87 @@ class _DriverWelcomeSplashScreenState extends State<DriverWelcomeSplashScreen>
             ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPendingInvitationCard(Map<String, dynamic> invite) {
+    final busCode = invite['autobus_codigo']?.toString() ?? 'BUS-01';
+    final message = invite['mensaje']?.toString() ??
+        'Se ha vinculado su cuenta a su respectivo transportista (Unidad $busCode).';
+
+    return NeumorphicBox(
+      padding: const EdgeInsets.all(18),
+      borderRadius: BorderRadius.circular(22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: SmartColors.smartGreen.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.verified_user_rounded,
+                  color: SmartColors.smartGreen,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'CUENTA VINCULADA • $busCode',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.jetBrainsMono(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                        color: SmartColors.smartGreen,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      message,
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: SmartColors.deepBlack,
+                        height: 1.35,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: _isRespondingInvite
+                ? null
+                : () => _acknowledgeLinkNotice(invite),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: SmartColors.deepBlack,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              _isRespondingInvite ? 'CONFIRMANDO...' : 'ENTENDIDO',
+              style: GoogleFonts.jetBrainsMono(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
         ],
       ),

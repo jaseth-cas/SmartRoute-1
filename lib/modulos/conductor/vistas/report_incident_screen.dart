@@ -8,6 +8,7 @@ import '../../../nucleo/widgets/neumorphic_box.dart';
 import '../../../nucleo/widgets/primary_button.dart';
 import '../../../nucleo/widgets/custom_text_field.dart';
 import '../../../nucleo/servicios/incident_service.dart';
+import '../../../nucleo/utilidades/validators.dart';
 import '../../../nucleo/widgets/driver_bottom_bar.dart';
 import '../../../nucleo/widgets/responsive_layout.dart';
 
@@ -279,9 +280,12 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                     label: 'TÍTULO DEL REPORTE',
                     hint: 'Ej. Falla mecánica en neumático',
                     prefixIcon: Icons.edit_note_rounded,
-                    validator: (val) => val == null || val.isEmpty
-                        ? 'El título es obligatorio'
-                        : null,
+                    maxLength: Validators.maxIncidentTitleLength,
+                    validator: (val) => Validators.validateRequired(
+                      val,
+                      fieldName: 'El título',
+                      maxLength: Validators.maxIncidentTitleLength,
+                    ),
                     onChanged: (val) => title = val,
                   ),
                   const SizedBox(height: 20),
@@ -303,14 +307,22 @@ class _ReportIncidentScreenState extends State<ReportIncidentScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     child: TextFormField(
                       maxLines: 4,
+                      maxLength: Validators.maxIncidentDescLength,
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 14,
                         color: SmartColors.deepBlack,
                         fontWeight: FontWeight.w500,
                       ),
                       onChanged: (val) => description = val,
-                      validator: (val) =>
-                          val == null || val.isEmpty ? 'Brinda más detalles' : null,
+                      validator: (val) {
+                        if (val == null || val.trim().isEmpty) {
+                          return 'Brinda más detalles';
+                        }
+                        if (val.trim().length > Validators.maxIncidentDescLength) {
+                          return 'La descripción no puede exceder ${Validators.maxIncidentDescLength} caracteres';
+                        }
+                        return null;
+                      },
                       decoration: InputDecoration(
                         hintText: 'Detalla ubicación, gravedad y acciones tomadas...',
                         hintStyle: GoogleFonts.plusJakartaSans(

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:smartroute_flutter/nucleo/constantes/app_constants.dart';
 import 'package:smartroute_flutter/nucleo/modelos/models.dart';
 import 'package:smartroute_flutter/nucleo/servicios/supabase_client.dart';
+import 'package:smartroute_flutter/nucleo/utilidades/validators.dart';
 
 /// Servicio para la gestión de unidades escolares, rutas, paradas y telemetría GPS.
 class BusService {
@@ -326,6 +327,108 @@ class BusService {
       rethrow;
     }
     return null;
+  }
+
+  static const String driverLinkNoticePrefix = 'VINCULACIÓN DE FLOTA // ';
+
+  /// Busca al conductor registrado por [driverEmail], lo vincula automáticamente
+  /// al autobús [busCode] y le envía una notificación pendiente al sistema.
+  Future<Map<String, dynamic>> linkDriverByEmail({
+    required String busCode,
+    required String driverEmail,
+    required String ownerName,
+  }) async {
+    final cleanedCode = normalizeBusCode(busCode);
+    final cleanEmail = driverEmail.trim().toLowerCase();
+    final emailError = Validators.validateEmail(cleanEmail);
+    if (emailError != null) {
+      throw ArgumentError(emailError);
+    }
+
+    final driverProfile = await _supabase
+        .from('perfiles')
+        .select('id, nombre, email, rol, telefono')
+        .ilike('email', cleanEmail)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 5));
+
+    if (driverProfile == null) {
+      throw StateError(
+        'No existe un conductor registrado con "$cleanEmail". Pídele que cree su cuenta primero en SmartRoute.',
+      );
+    }
+
+    final role = driverProfile['rol']?.toString().toLowerCase() ?? '';
+    if (role != 'driver') {
+      throw StateError(
+        'El correo "$cleanEmail" pertenece a un perfil que no es conductor.',
+      );
+    }
+
+    final driverId = driverProfile['id']?.toString() ?? '';
+    final driverName = driverProfile['nombre']?.toString() ?? cleanEmail;
+    if (driverId.isEmpty) {
+      throw StateError('Perfil de conductor inválido en base de datos.');
+    }
+
+    // 1. Vincular automáticamente el conductor a la unidad
+    await assignDriverToBus(
+      busCode: cleanedCode,
+      driverName: driverName,
+      driverId: driverId,
+    );
+
+    // 2. Registrar notificación pendiente para el conductor
+    final sender =
+        ownerName.trim().isNotEmpty ? ownerName.trim() : 'su transportista';
+    await _supabase.from('notificaciones').insert({
+      'usuario_id': driverId,
+      'autobus_codigo': cleanedCode,
+      'titulo': '$driverLinkNoticePrefix$cleanedCode',
+      'mensaje':
+          'Se ha vinculado su cuenta a su respectivo transportista: $sender (Unidad $cleanedCode).',
+      'tipo': 'system',
+      'leida': false,
+    }).timeout(const Duration(seconds: 5));
+
+    return driverProfile;
+  }
+
+  /// Obtiene las notificaciones pendientes de vinculación para un conductor.
+  Future<List<Map<String, dynamic>>> getPendingDriverLinkNotices(
+    String driverUserId,
+  ) async {
+    if (driverUserId.trim().isEmpty) return const [];
+    try {
+      final response = await _supabase
+          .from('notificaciones')
+          .select('id, autobus_codigo, titulo, mensaje, created_at')
+          .eq('usuario_id', driverUserId)
+          .eq('leida', false)
+          .eq('tipo', 'system')
+          .order('created_at', ascending: false)
+          .timeout(const Duration(seconds: 4));
+
+      return (response as List)
+          .whereType<Map<String, dynamic>>()
+          .where(
+            (row) => (row['titulo']?.toString() ?? '')
+                .startsWith(driverLinkNoticePrefix),
+          )
+          .toList();
+    } catch (e) {
+      debugPrint('Error consultando notificaciones de vinculación: $e');
+      return const [];
+    }
+  }
+
+  /// Marca como leída la notificación de vinculación del conductor.
+  Future<void> acknowledgeDriverLinkNotice(int notificationId) async {
+    await _supabase
+        .from('notificaciones')
+        .update({'leida': true})
+        .eq('id', notificationId)
+        .timeout(const Duration(seconds: 4));
   }
 
   /// Asigna un conductor verificado a una unidad escolar en PostgreSQL (RF-03)

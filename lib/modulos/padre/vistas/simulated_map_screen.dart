@@ -639,8 +639,8 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
               for (final sch in schoolsToShow)
                 Marker(
                   point: sch.point,
-                  width: isMobile ? 32 : 155,
-                  height: isMobile ? 32 : 56,
+                  width: isMobile ? 32 : 210,
+                  height: isMobile ? 32 : 76,
                   child: _buildLocationPin(
                     title: sch.name.toUpperCase(),
                     subtitle: 'Colegio destino',
@@ -2086,6 +2086,9 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
             children: [
               Text(
                 title,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.jetBrainsMono(
                   fontSize: 8.5,
                   fontWeight: FontWeight.w800,
@@ -2094,6 +2097,9 @@ class _SimulatedMapScreenState extends State<SimulatedMapScreen> {
               ),
               Text(
                 subtitle,
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 7.5,
                   fontWeight: FontWeight.w600,

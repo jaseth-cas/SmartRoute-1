@@ -224,7 +224,9 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                       // 2. Select con Búsqueda Avanzada de Estudiante
                       TextFormField(
                         controller: searchController,
+                        maxLength: Validators.maxNameLength,
                         decoration: InputDecoration(
+                          counterText: '',
                           labelText: 'Buscar y Seleccionar Estudiante',
                           hintText: 'Escribe ej. "jase", "mateo"...',
                           prefixIcon: const Icon(Icons.person_search_rounded, color: SmartColors.deepBlue),
@@ -455,16 +457,24 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: parentNameController,
+                        maxLength: Validators.maxNameLength,
                         decoration: InputDecoration(
+                          counterText: '',
                           labelText: 'Nombre del Padre / Tutor',
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        validator: (v) => Validators.validateRequired(v, fieldName: 'El tutor'),
+                        validator: (v) => Validators.validateRequired(
+                          v,
+                          fieldName: 'El tutor',
+                          maxLength: Validators.maxNameLength,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: parentPhoneController,
+                        maxLength: Validators.maxPhoneInputLength,
                         decoration: InputDecoration(
+                          counterText: '',
                           labelText: 'Teléfono de Emergencia',
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
@@ -474,11 +484,17 @@ class _OwnerHomeScreenState extends State<OwnerHomeScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: pickupAddressController,
+                        maxLength: Validators.maxAddressLength,
                         decoration: InputDecoration(
+                          counterText: '',
                           labelText: 'Dirección de Recogida',
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
-                        validator: (v) => Validators.validateRequired(v, fieldName: 'La dirección'),
+                        validator: (v) => Validators.validateRequired(
+                          v,
+                          fieldName: 'La dirección',
+                          maxLength: Validators.maxAddressLength,
+                        ),
                       ),
                       const SizedBox(height: 8),
                       CheckboxListTile(
@@ -1079,11 +1095,11 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
     if (!mounted) return;
 
     Map<String, dynamic>? selectedDriver = drivers.isNotEmpty ? drivers.first : null;
-    bool createNewMode = drivers.isEmpty;
+    bool inviteByEmailMode = drivers.isEmpty;
     bool isSubmitting = false;
-    final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
-    final phoneCtrl = TextEditingController(text: '+507 6');
+    final ownerName =
+        context.read<SessionManager>().currentSession?.name ?? 'El transportista';
 
     await showDialog(
       context: context,
@@ -1108,7 +1124,7 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Selecciona un conductor registrado o crea uno nuevo para ${widget.bus.code}.',
+                      'Selecciona un conductor o vincula uno por su correo registrado para ${widget.bus.code}.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 13,
                         color: SmartColors.deepPetrol,
@@ -1121,22 +1137,22 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                           Expanded(
                             child: ChoiceChip(
                               label: const Text('Existente'),
-                              selected: !createNewMode,
-                              onSelected: (_) => setDialogState(() => createNewMode = false),
+                              selected: !inviteByEmailMode,
+                              onSelected: (_) => setDialogState(() => inviteByEmailMode = false),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: ChoiceChip(
-                              label: const Text('Nuevo chofer'),
-                              selected: createNewMode,
-                              onSelected: (_) => setDialogState(() => createNewMode = true),
+                              label: const Text('Por correo'),
+                              selected: inviteByEmailMode,
+                              onSelected: (_) => setDialogState(() => inviteByEmailMode = true),
                             ),
                           ),
                         ],
                       ),
                     const SizedBox(height: 14),
-                    if (!createNewMode && drivers.isNotEmpty)
+                    if (!inviteByEmailMode && drivers.isNotEmpty)
                       DropdownButtonFormField<String>(
                         initialValue: selectedDriver?['id']?.toString(),
                         isExpanded: true,
@@ -1164,29 +1180,67 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                       )
                     else ...[
                       TextField(
-                        controller: nameCtrl,
-                        decoration: InputDecoration(
-                          labelText: 'Nombre completo del conductor',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
                         controller: emailCtrl,
+                        maxLength: Validators.maxEmailLength,
                         keyboardType: TextInputType.emailAddress,
+                        onChanged: (_) => setDialogState(() {}),
                         decoration: InputDecoration(
-                          labelText: 'Correo (ej: chofer3@smartroute.com)',
+                          counterText: '',
+                          labelText: 'Correo del conductor registrado',
+                          hintText: 'ej: chofer@gmail.com',
+                          prefixIcon: const Icon(Icons.alternate_email_rounded),
                           border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
                       const SizedBox(height: 10),
-                      TextField(
-                        controller: phoneCtrl,
-                        keyboardType: TextInputType.phone,
-                        decoration: InputDecoration(
-                          labelText: 'Teléfono',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
+                      Builder(
+                        builder: (_) {
+                          final typed = emailCtrl.text.trim().toLowerCase();
+                          final match = typed.isEmpty
+                              ? null
+                              : drivers.where(
+                                  (d) => (d['email']?.toString().trim().toLowerCase() ?? '') == typed,
+                                ).firstOrNull;
+                          if (match != null) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: SmartColors.smartGreen.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                  color: SmartColors.smartGreen.withValues(alpha: 0.4),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.check_circle_rounded,
+                                      size: 16, color: SmartColors.smartGreen),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'Conductor encontrado: ${match['nombre']}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: SmartColors.deepBlack,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                          return Text(
+                            'Si el correo existe como conductor en SmartRoute, quedará vinculado automáticamente a ${widget.bus.code} y recibirá una notificación al iniciar sesión.',
+                            style: GoogleFonts.plusJakartaSans(
+                              fontSize: 12,
+                              color: SmartColors.smartGray,
+                              height: 1.35,
+                            ),
+                          );
+                        },
                       ),
                     ],
                   ],
@@ -1216,14 +1270,33 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                       : () async {
                           setDialogState(() => isSubmitting = true);
                           try {
-                            Map<String, dynamic>? targetDriver = selectedDriver;
-                            if (createNewMode) {
-                              targetDriver = await authService.registerDriverProfile(
-                                nombre: nameCtrl.text.trim(),
-                                email: emailCtrl.text.trim(),
-                                telefono: phoneCtrl.text.trim(),
+                            if (inviteByEmailMode) {
+                              final linked = await busService.linkDriverByEmail(
+                                busCode: widget.bus.code,
+                                driverEmail: emailCtrl.text.trim(),
+                                ownerName: ownerName,
                               );
+                              final linkedName =
+                                  linked['nombre']?.toString() ?? emailCtrl.text.trim();
+                              if (ctx.mounted) Navigator.pop(ctx);
+                              if (mounted) {
+                                setState(() {
+                                  currentDriver = linkedName;
+                                });
+                                widget.onUpdated?.call();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      '$linkedName vinculado a ${widget.bus.code}. Se envió la notificación a su cuenta.',
+                                    ),
+                                    backgroundColor: SmartColors.smartGreen,
+                                  ),
+                                );
+                              }
+                              return;
                             }
+
+                            final targetDriver = selectedDriver;
                             if (targetDriver == null) {
                               setDialogState(() => isSubmitting = false);
                               return;
@@ -1246,9 +1319,10 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                           } catch (e) {
                             setDialogState(() => isSubmitting = false);
                             if (mounted) {
+                              final msg = e.toString().replaceFirst('Bad state: ', '').replaceFirst('Invalid argument(s): ', '');
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
-                                  content: Text('Error asignando conductor: $e'),
+                                  content: Text(msg),
                                   backgroundColor: SmartColors.smartRed,
                                 ),
                               );
@@ -1256,7 +1330,9 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                           }
                         },
                   child: Text(
-                    isSubmitting ? 'GUARDANDO...' : 'CONFIRMAR',
+                    isSubmitting
+                        ? 'VINCULANDO...'
+                        : (inviteByEmailMode ? 'VINCULAR CONDUCTOR' : 'CONFIRMAR'),
                     style: GoogleFonts.jetBrainsMono(
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.8,
@@ -1309,7 +1385,9 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                   const SizedBox(height: 16),
                   TextFormField(
                     initialValue: editedPlate,
+                    maxLength: Validators.maxPlateLength,
                     decoration: InputDecoration(
+                      counterText: '',
                       labelText: 'Placa vehicular',
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
@@ -1319,18 +1397,26 @@ class _OwnerBusItemImprovedState extends State<_OwnerBusItemImproved> {
                   const SizedBox(height: 12),
                   TextFormField(
                     initialValue: editedModel,
+                    maxLength: Validators.maxModelLength,
                     decoration: InputDecoration(
+                      counterText: '',
                       labelText: 'Modelo',
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    validator: (v) => Validators.validateRequired(v, fieldName: 'El modelo'),
+                    validator: (v) => Validators.validateRequired(
+                      v,
+                      fieldName: 'El modelo',
+                      maxLength: Validators.maxModelLength,
+                    ),
                     onChanged: (v) => editedModel = v,
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
                     initialValue: editedCapacity,
+                    maxLength: 2,
                     keyboardType: TextInputType.number,
                     decoration: InputDecoration(
+                      counterText: '',
                       labelText: 'Capacidad de asientos',
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                     ),

@@ -199,9 +199,11 @@ class _LoginScreenState extends State<LoginScreen> {
               TextFormField(
                 initialValue: recoveryEmail,
                 keyboardType: TextInputType.emailAddress,
+                maxLength: Validators.maxEmailLength,
                 validator: Validators.validateEmail,
                 onChanged: (val) => recoveryEmail = val,
                 decoration: InputDecoration(
+                  counterText: '',
                   hintText: 'correo@smartroute.com',
                   prefixIcon: const Icon(Icons.email_outlined),
                   border: OutlineInputBorder(
@@ -555,6 +557,7 @@ class _LoginScreenState extends State<LoginScreen> {
             hint: _emailHintForRole(selectedRole),
             prefixIcon: Icons.alternate_email_rounded,
             keyboardType: TextInputType.emailAddress,
+            maxLength: Validators.maxEmailLength,
             validator: Validators.validateEmail,
           ),
           const SizedBox(height: 16),
@@ -564,6 +567,7 @@ class _LoginScreenState extends State<LoginScreen> {
             hint: 'Ingresa tu contraseña',
             prefixIcon: Icons.lock_outline_rounded,
             isPassword: !passwordVisible,
+            maxLength: Validators.maxPasswordLength,
             validator: Validators.validatePassword,
             suffixIcon: IconButton(
               icon: Icon(

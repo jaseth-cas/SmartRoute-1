@@ -327,7 +327,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   hint: 'Ingresa tu nombre',
                   prefixIcon: Icons.badge_outlined,
                   controller: _nameController,
-                  validator: (val) => Validators.validateRequired(val, fieldName: 'El nombre'),
+                  maxLength: Validators.maxNameLength,
+                  validator: (val) => Validators.validateRequired(
+                    val,
+                    fieldName: 'El nombre',
+                    maxLength: Validators.maxNameLength,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
@@ -336,6 +341,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   prefixIcon: Icons.alternate_email_rounded,
                   keyboardType: TextInputType.emailAddress,
                   controller: _emailController,
+                  maxLength: Validators.maxEmailLength,
                   validator: Validators.validateEmail,
                 ),
                 const SizedBox(height: 16),
@@ -345,6 +351,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   prefixIcon: Icons.phone_android_rounded,
                   keyboardType: TextInputType.phone,
                   controller: _phoneController,
+                  maxLength: Validators.maxPhoneInputLength,
                   validator: (val) => Validators.validatePhone(val, required: true),
                 ),
                 const SizedBox(height: 16),
@@ -353,7 +360,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   hint: 'Nombre de tu hijo(a)',
                   prefixIcon: Icons.child_care_rounded,
                   controller: _studentNameCtrl,
-                  validator: (val) => Validators.validateRequired(val, fieldName: 'El nombre del estudiante'),
+                  maxLength: Validators.maxNameLength,
+                  validator: (val) => Validators.validateRequired(
+                    val,
+                    fieldName: 'El nombre del estudiante',
+                    maxLength: Validators.maxNameLength,
+                  ),
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
@@ -361,7 +373,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   hint: 'Calle y número de residencia',
                   prefixIcon: Icons.home_outlined,
                   controller: _pickupAddressCtrl,
-                  validator: (val) => Validators.validateRequired(val, fieldName: 'La dirección de recogida'),
+                  maxLength: Validators.maxAddressLength,
+                  validator: (val) => Validators.validateRequired(
+                    val,
+                    fieldName: 'La dirección de recogida',
+                    maxLength: Validators.maxAddressLength,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 PrimaryButton(
